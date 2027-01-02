@@ -365,6 +365,8 @@ func New(s *spec.APISpec, outputDir string) *Generator {
 		"chomp":                               func(s string) string { return strings.TrimRight(s, "\r\n") },
 		"staleAfterExpr":                      staleAfterExpr,
 		"oneline":                             naming.OneLine,
+		"commentLine":                         singleLineComment,
+		"rawSafe":                             func(s string) string { return strings.ReplaceAll(s, "`", "") },
 		"endpointDeprecatedLong":              endpointDeprecatedLong,
 		"codeOrchSummary":                     codeOrchSummary,
 		"composeMCPDesc":                      composeMCPDesc,
@@ -10530,14 +10532,27 @@ func quotedFlagDescription(desc, enumHint, defaultHint string) string {
 	return strconv.Quote(desc + enumHint + defaultHint)
 }
 
+func singleLineComment(s string) string {
+	s = strings.ReplaceAll(s, "\r\n", " ")
+	s = strings.ReplaceAll(s, "\n", " ")
+	s = strings.ReplaceAll(s, "\r", " ")
+	return strings.TrimSpace(s)
+}
+
 func enumDescriptionHint(values []string) string {
 	// Appends " (one of: a, b, c)" to a flag description when the param
 	// has enum constraints. Returns empty string when the slice is empty.
+	// Enum values are spec-derived and can land inside a Go double-quoted
+	// string literal, so sanitize each value with OneLine.
 	values = trimmedEnumValues(values)
 	if len(values) == 0 {
 		return ""
 	}
-	return " (one of: " + strings.Join(values, ", ") + ")"
+	safe := make([]string, len(values))
+	for i, v := range values {
+		safe[i] = naming.OneLine(v)
+	}
+	return " (one of: " + strings.Join(safe, ", ") + ")"
 }
 
 func trimmedEnumValues(values []string) []string {

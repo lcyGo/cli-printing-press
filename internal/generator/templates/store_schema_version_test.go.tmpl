@@ -2286,7 +2286,7 @@ func TestMigrate_AddsColumnsOnUpgrade_{{pascal $table.Name}}(t *testing.T) {
 
 	// table_info hides generated columns; table_xinfo is the verify
 	// surface for VIRTUAL backfills such as bare_id.
-	rows, err := s.DB().Query(`SELECT name FROM pragma_table_xinfo(?)`, "{{$table.Name}}")
+	rows, err := s.DB().Query(`SELECT name FROM pragma_table_xinfo(?)`, {{printf "%q" $table.Name}})
 	if err != nil {
 		t.Fatalf("table_xinfo: %v", err)
 	}
@@ -2307,7 +2307,7 @@ func TestMigrate_AddsColumnsOnUpgrade_{{pascal $table.Name}}(t *testing.T) {
 	for _, want := range []string{
 {{- range $col := $table.Columns}}
 {{- if isBackfillColumn $col}}
-		"{{$col.Name}}",
+		{{printf "%q" $col.Name}},
 {{- end}}
 {{- end}}
 	} {
@@ -2318,7 +2318,7 @@ func TestMigrate_AddsColumnsOnUpgrade_{{pascal $table.Name}}(t *testing.T) {
 
 	for _, wantIdx := range []string{
 {{- range $idx := $table.Indexes}}
-		"{{$idx.Name}}",
+		{{printf "%q" $idx.Name}},
 {{- end}}
 	} {
 		var got string
@@ -2376,7 +2376,7 @@ func TestBackfillColumns_OneSnapshotPerOpen(t *testing.T) {
 {{- if ne $table.Name "sync_state"}}
 {{- range $col := $table.Columns}}
 {{- if isBackfillColumn $col}}
-		{"{{$table.Name}}", "{{$col.Name}}"},
+		{ {{printf "%q" $table.Name}}, {{printf "%q" $col.Name}}},
 {{- end}}
 {{- end}}
 {{- end}}

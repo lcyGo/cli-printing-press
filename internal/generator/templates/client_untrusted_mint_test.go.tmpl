@@ -54,9 +54,9 @@ func TestLooseConfigDoesNotMintClientCredentials(t *testing.T) {
 	t.Setenv("{{envName .Name}}_TOKEN_URL", "")
 	t.Setenv("{{envName .Name}}_CONFIG", "")
 {{- if $ccEnvVars}}
-	t.Setenv("{{(index $ccEnvVars 0).Name}}", "id-must-not-mint")
+	t.Setenv({{printf "%q" ((index $ccEnvVars 0).Name)}}, "id-must-not-mint")
 {{- if gt (len $ccEnvVars) 1}}
-	t.Setenv("{{(index $ccEnvVars 1).Name}}", "secret-must-not-mint")
+	t.Setenv({{printf "%q" ((index $ccEnvVars 1).Name)}}, "secret-must-not-mint")
 {{- end}}
 {{- end}}
 

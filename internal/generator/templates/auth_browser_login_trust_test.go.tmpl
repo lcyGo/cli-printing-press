@@ -73,15 +73,15 @@ func TestBrowserLoginKeepsFreshCredentialOnLooseConfig(t *testing.T) {
 {{- end}}
 {{- if .Auth.EnvVarSpecs}}
 {{- range .Auth.EnvVarSpecs}}
-	t.Setenv("{{.Name}}", "")
+	t.Setenv({{printf "%q" .Name}}, "")
 {{- end}}
 {{- else if .Auth.EnvVars}}
 {{- range .Auth.EnvVars}}
-	t.Setenv("{{.}}", "")
+	t.Setenv({{printf "%q" .}}, "")
 {{- end}}
 {{- end}}
 {{- range .Auth.AdditionalHeaders}}
-	t.Setenv("{{.EnvVar.Name}}", "")
+	t.Setenv({{printf "%q" .EnvVar.Name}}, "")
 {{- end}}
 
 	if err := cliutil.SaveCredentials(&cliutil.Credentials{

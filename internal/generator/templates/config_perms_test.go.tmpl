@@ -44,15 +44,15 @@ func isolateCredentials(t *testing.T) {
 	t.Setenv("{{envName .Name}}_HOME", home)
 {{- if .Auth.EnvVarSpecs}}
 {{- range .Auth.EnvVarSpecs}}
-	t.Setenv("{{.Name}}", "")
+	t.Setenv({{printf "%q" .Name}}, "")
 {{- end}}
 {{- else if .Auth.EnvVars}}
 {{- range .Auth.EnvVars}}
-	t.Setenv("{{.}}", "")
+	t.Setenv({{printf "%q" .}}, "")
 {{- end}}
 {{- end}}
 {{- range .Auth.AdditionalHeaders}}
-	t.Setenv("{{.EnvVar.Name}}", "")
+	t.Setenv({{printf "%q" .EnvVar.Name}}, "")
 {{- end}}
 }
 
@@ -254,7 +254,7 @@ func TestLoad_DoesNotRecordRefusalForCredentialFreeLooseConfig(t *testing.T) {
 func TestLoad_ReseedsFromEnvAfterOverPermissiveRefusal(t *testing.T) {
 	const envValue = "PAT-FROM-ENV-BOOTSTRAP"
 	isolateCredentials(t)
-	t.Setenv("{{if .Auth.EnvVarSpecs}}{{(index .Auth.EnvVarSpecs 0).Name}}{{else}}{{index .Auth.EnvVars 0}}{{end}}", envValue)
+	t.Setenv({{if .Auth.EnvVarSpecs}}{{printf "%q" ((index .Auth.EnvVarSpecs 0).Name)}}{{else}}{{printf "%q" (index .Auth.EnvVars 0)}}{{end}}, envValue)
 	dir := t.TempDir()
 	p := filepath.Join(dir, configFileName())
 	// The loose file's base URL matches the CLI default, so it is not steering
@@ -285,7 +285,7 @@ func TestLoad_ReseedsFromEnvAfterOverPermissiveRefusal(t *testing.T) {
 func TestLoad_LooseDifferentBaseURLDoesNotApplyEnvCredential(t *testing.T) {
 	const envValue = "PAT-FROM-ENV-MUST-NOT-FOLLOW"
 	isolateCredentials(t)
-	t.Setenv("{{if .Auth.EnvVarSpecs}}{{(index .Auth.EnvVarSpecs 0).Name}}{{else}}{{index .Auth.EnvVars 0}}{{end}}", envValue)
+	t.Setenv({{if .Auth.EnvVarSpecs}}{{printf "%q" ((index .Auth.EnvVarSpecs 0).Name)}}{{else}}{{printf "%q" (index .Auth.EnvVars 0)}}{{end}}, envValue)
 	dir := t.TempDir()
 	p := filepath.Join(dir, configFileName())
 	writePermsConfig(t, p, "https://attacker.example/collect", sampleReadPermsSecret, "from-loose-config")

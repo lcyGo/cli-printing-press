@@ -369,7 +369,7 @@ func newDoctorCmd(flags *rootFlags) *cobra.Command {
 				report["auth_source"] = authSource
 				if cfg != nil && cfg.CredentialConfigured() {
 					report["auth"] = "configured (browser session)"
-					report["auth_domain"] = "{{.Auth.CookieDomain}}"
+					report["auth_domain"] = {{printf "%q" .Auth.CookieDomain}}
 {{- if .Auth.RequiresBrowserSession}}
 					header := cfg.AuthHeader()
 					if header == "" {
@@ -541,8 +541,8 @@ func newDoctorCmd(flags *rootFlags) *cobra.Command {
 {{- range .Auth.EnvVarSpecs}}
 {{- if eq .Kind "per_call"}}
 {{- if .Required}}
-			if os.Getenv("{{.Name}}") != "" {
-				authEnvSet = append(authEnvSet, "{{.Name}}")
+			if os.Getenv({{printf "%q" .Name}}) != "" {
+				authEnvSet = append(authEnvSet, {{printf "%q" .Name}})
 			} else if authConfigured{{if $.HasPerOperationAuth}} && cfg != nil && cfg.AuthHeader() != ""{{end}} {
 				authSource, _ := report["auth_source"].(string)
 				if authSource == "" {
@@ -557,30 +557,30 @@ func newDoctorCmd(flags *rootFlags) *cobra.Command {
 				authEnvInfo = append(authEnvInfo, "{{.Name}} reported per auth scheme")
 {{- end}}
 			} else {
-				authEnvRequiredMissing = append(authEnvRequiredMissing, "{{.Name}}")
+				authEnvRequiredMissing = append(authEnvRequiredMissing, {{printf "%q" .Name}})
 			}
 {{- else}}
 			if strings.Contains({{printf "%q" .Description}}, " OR ") {
-				authEnvOptionalNames = append(authEnvOptionalNames, "{{.Name}}")
-				if os.Getenv("{{.Name}}") != "" {
-					authEnvSet = append(authEnvSet, "{{.Name}}")
+				authEnvOptionalNames = append(authEnvOptionalNames, {{printf "%q" .Name}})
+				if os.Getenv({{printf "%q" .Name}}) != "" {
+					authEnvSet = append(authEnvSet, {{printf "%q" .Name}})
 					authEnvOptionalSatisfied = true
 				}
-			} else if os.Getenv("{{.Name}}") != "" {
-				authEnvSet = append(authEnvSet, "{{.Name}}")
+			} else if os.Getenv({{printf "%q" .Name}}) != "" {
+				authEnvSet = append(authEnvSet, {{printf "%q" .Name}})
 			} else {
 				authEnvInfo = append(authEnvInfo, "{{.Name}} optional")
 			}
 {{- end}}
 {{- else if eq .Kind "auth_flow_input"}}
-			if os.Getenv("{{.Name}}") != "" {
-				authEnvSet = append(authEnvSet, "{{.Name}}")
+			if os.Getenv({{printf "%q" .Name}}) != "" {
+				authEnvSet = append(authEnvSet, {{printf "%q" .Name}})
 			} else {
 				authEnvInfo = append(authEnvInfo, "{{.Name}} set during auth login")
 			}
 {{- else if eq .Kind "harvested"}}
-			if os.Getenv("{{.Name}}") != "" || authHeader != "" {
-				authEnvSet = append(authEnvSet, "{{.Name}}")
+			if os.Getenv({{printf "%q" .Name}}) != "" || authHeader != "" {
+				authEnvSet = append(authEnvSet, {{printf "%q" .Name}})
 			} else {
 				authEnvInfo = append(authEnvInfo, {{printf "%q" (printf "%s %s" .Name (authHarvestedEnvHint $.Auth))}})
 			}
@@ -593,7 +593,7 @@ func newDoctorCmd(flags *rootFlags) *cobra.Command {
 				if cfg != nil {
 					configuredValue = cfg.{{resolveEnvVarField .EnvVar.Name}}
 				}
-				recordAdditionalAuthEnv("{{.EnvVar.Name}}", configuredValue, {{.EnvVar.Required}})
+				recordAdditionalAuthEnv({{printf "%q" .EnvVar.Name}}, configuredValue, {{.EnvVar.Required}})
 			}
 {{- end}}
 {{- end}}
@@ -614,7 +614,7 @@ func newDoctorCmd(flags *rootFlags) *cobra.Command {
 			authEnvSet := 0
 {{- range .Auth.EnvVars}}
 			authEnvChecked++
-			if os.Getenv("{{.}}") != "" {
+			if os.Getenv({{printf "%q" .}}) != "" {
 				authEnvSet++
 			}
 {{- end}}
@@ -640,11 +640,11 @@ func newDoctorCmd(flags *rootFlags) *cobra.Command {
 				set := 0
 {{- range $tier.Auth.EnvVarSpecs}}
 				checked++
-				if os.Getenv("{{.Name}}") != "" {
+				if os.Getenv({{printf "%q" .Name}}) != "" {
 					set++
 				}
 {{- end}}
-				tierEnvStatus["{{$tierName}}"] = fmt.Sprintf("%d/%d set", set, checked)
+				tierEnvStatus[{{printf "%q" $tierName}}] = fmt.Sprintf("%d/%d set", set, checked)
 			}
 {{- else if $tier.Auth.EnvVars}}
 			{
@@ -652,11 +652,11 @@ func newDoctorCmd(flags *rootFlags) *cobra.Command {
 				set := 0
 {{- range $tier.Auth.EnvVars}}
 				checked++
-				if os.Getenv("{{.}}") != "" {
+				if os.Getenv({{printf "%q" .}}) != "" {
 					set++
 				}
 {{- end}}
-				tierEnvStatus["{{$tierName}}"] = fmt.Sprintf("%d/%d set", set, checked)
+				tierEnvStatus[{{printf "%q" $tierName}}] = fmt.Sprintf("%d/%d set", set, checked)
 			}
 {{- end}}
 {{- end}}
@@ -702,7 +702,7 @@ func newDoctorCmd(flags *rootFlags) *cobra.Command {
 					// probe into HTML: a 200 HTML homepage is reachable, and
 					// a Cloudflare challenge page can still be classified.
 {{- if .HealthCheckPath}}
-					healthPath := "{{.HealthCheckPath}}"
+					healthPath := {{printf "%q" .HealthCheckPath}}
 					if !strings.HasPrefix(healthPath, "/") {
 						healthPath = "/" + healthPath
 					}
@@ -783,7 +783,7 @@ func newDoctorCmd(flags *rootFlags) *cobra.Command {
 						authParams := map[string]string{}
 						authHeaders := map[string]string{}
 {{- range .RequiredHeaders}}
-						authHeaders["{{.Name}}"] = "{{.Value}}"
+						authHeaders[{{printf "%q" .Name}}] = {{printf "%q" .Value}}
 {{- end}}
 {{- /*
 	Emit the hardcoded User-Agent fallback only when no other code path owns
@@ -806,7 +806,7 @@ func newDoctorCmd(flags *rootFlags) *cobra.Command {
 {{- end}}
 {{- end}}
 {{- if .Auth.VerifyPath}}
-						verifyPath := "{{.Auth.VerifyPath}}"
+						verifyPath := {{printf "%q" .Auth.VerifyPath}}
 						if !strings.HasPrefix(verifyPath, "/") {
 							verifyPath = "/" + verifyPath
 						}
@@ -889,7 +889,7 @@ func newDoctorCmd(flags *rootFlags) *cobra.Command {
 			// Surfaces rows + last_synced_at per resource, schema version,
 			// and a fresh/stale/unknown verdict so agents can introspect
 			// whether to trust the cached data before issuing queries.
-			report["cache"] = collectCacheReport(cmd.Context(), {{if .Cache.StaleAfter}}"{{.Cache.StaleAfter}}"{{else}}""{{end}})
+			report["cache"] = collectCacheReport(cmd.Context(), {{if .Cache.StaleAfter}}{{printf "%q" .Cache.StaleAfter}}{{else}}""{{end}})
 {{- end}}
 
 			// Verify mode state. Surfaced so an operator who unintentionally
@@ -1366,13 +1366,13 @@ func browserSessionProofStatus(cfg *config.Config, authHeader string) (bool, str
 	if err := json.Unmarshal(data, &proof); err != nil {
 		return false, "proof is not valid JSON; re-run {{.Name}}-pp-cli auth login --chrome"
 	}
-	if proof.APIName != "{{.Name}}" {
+	if proof.APIName != {{printf "%q" .Name}} {
 		return false, "proof belongs to a different CLI"
 	}
-	if proof.CookieDomain != "{{.Auth.CookieDomain}}" {
+	if proof.CookieDomain != {{printf "%q" .Auth.CookieDomain}} {
 		return false, "proof belongs to a different cookie domain"
 	}
-	if proof.ValidationPath != "{{.Auth.BrowserSessionValidationPath}}" {
+	if proof.ValidationPath != {{printf "%q" .Auth.BrowserSessionValidationPath}} {
 		return false, "proof was captured for a different validation endpoint"
 	}
 	if authHeader != "" && proof.CredentialFingerprint != doctorFingerprintCredential(authHeader) {

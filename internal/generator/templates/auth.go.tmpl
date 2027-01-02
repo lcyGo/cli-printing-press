@@ -227,7 +227,7 @@ func runOAuthLogin(cmd *cobra.Command, flags *rootFlags, clientID, clientSecret 
 {{- if eq $refreshMech.Kind "query"}}
 	params.Set({{printf "%q" $refreshMech.Key}}, {{printf "%q" $refreshMech.Value}})
 {{- end}}
-	scopes := []string{ {{- range .Auth.Scopes}}"{{.}}", {{end}} }
+	scopes := []string{ {{- range .Auth.Scopes}}{{printf "%q" .}}, {{end}} }
 	// --scopes, else {{envName .Name}}_SCOPES (comma or space separated), replaces the spec default.
 	if len(scopeOverride) == 0 {
 		scopeOverride = strings.FieldsFunc(os.Getenv("{{envName .Name}}_SCOPES"), func(r rune) bool { return r == ',' || r == ' ' })

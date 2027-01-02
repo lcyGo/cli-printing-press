@@ -163,22 +163,22 @@ Run sync first to populate the local search index.`,
 			if dryRunOK(flags) && flags.dataSource == "local" {
 				return writeDryRun(cmd.OutOrStdout(), flags, "search")
 			}
-			// This API has a search endpoint: {{.SearchEndpointMethod}} {{.SearchEndpointPath}}
+			// This API has a search endpoint: {{commentLine .SearchEndpointMethod}} {{commentLine .SearchEndpointPath}}
 			if flags.dataSource != "local" {
 				c, err := flags.newClient()
 				if err != nil {
 					return err
 				}
 {{- if eq .SearchEndpointMethod "POST"}}
-				data, _, getErr := c.Post(cmd.Context(), "{{.SearchEndpointPath}}", map[string]any{
-					"{{.SearchQueryParam}}": query,
+				data, _, getErr := c.Post(cmd.Context(), {{printf "%q" .SearchEndpointPath}}, map[string]any{
+					{{printf "%q" .SearchQueryParam}}: query,
 {{- range .SearchBodyFields}}
-					"{{.Name}}": {{goLiteral .Default}},
+					{{printf "%q" .Name}}: {{goLiteral .Default}},
 {{- end}}
 				})
 {{- else}}
-				data, getErr := c.Get(cmd.Context(), "{{.SearchEndpointPath}}", map[string]string{
-					"{{.SearchQueryParam}}": query,
+				data, getErr := c.Get(cmd.Context(), {{printf "%q" .SearchEndpointPath}}, map[string]string{
+					{{printf "%q" .SearchQueryParam}}: query,
 				})
 {{- end}}
 				if getErr == nil {
@@ -218,7 +218,7 @@ Run sync first to populate the local search index.`,
 			switch resourceType {
 {{- range .Tables}}
 {{- if .FTS5}}
-			case "{{.Resource}}":
+			case {{printf "%q" .Resource}}:
 				results, err = db.Search{{pascal .Name}}(query, limit)
 {{- end}}
 {{- end}}

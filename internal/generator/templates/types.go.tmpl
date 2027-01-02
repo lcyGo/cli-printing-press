@@ -10,7 +10,7 @@ import "encoding/json"
 type {{safeTypeName $name}} struct {
 {{- range $typeDef.Fields}}
 {{- with typeFieldJSONTagComment .}}
-	// JSON tag: {{.}}
+	// JSON tag: {{commentLine .}}
 {{- end}}
 	{{camel (typeFieldIdent .)}} {{goStructType .Type}} `json:"{{.Name}}{{if .OmitEmpty}},omitempty{{end}}"`
 {{- end}}

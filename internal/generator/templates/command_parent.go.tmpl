@@ -10,8 +10,8 @@ import (
 
 func new{{cmdIdent .FuncPrefix}}Cmd(flags *rootFlags) *cobra.Command {
 	cmd := &cobra.Command{
-		Use:   "{{if .CommandUse}}{{.CommandUse}}{{else}}{{kebab .ResourceName}}{{end}}",
-		Short: "{{.Short}}",
+		Use:   {{if .CommandUse}}{{printf "%q" .CommandUse}}{{else}}{{printf "%q" (kebab .ResourceName)}}{{end}},
+		Short: {{printf "%q" .Short}},
 		Annotations: map[string]string{"mcp:read-only": "true", "pp:parent-group": "true", {{if .APIResource}}"pp:api-resource": "true", {{end}}"pp:typed-exit-codes": "0,2"},
 		RunE: parentNoSubcommandRunE(flags),
 	}

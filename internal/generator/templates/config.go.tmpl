@@ -155,10 +155,10 @@ type Config struct {
 func Load(configPath string) (*Config, error) {
 	cfg := &Config{
 {{- if .BaseURL}}
-		BaseURL: "{{.BaseURL}}",
+		BaseURL: {{printf "%q" .BaseURL}},
 {{- end}}
 {{- if .BasePath}}
-		BasePath: "{{.BasePath}}",
+		BasePath: {{printf "%q" .BasePath}},
 {{- end}}
 	}
 
@@ -280,7 +280,7 @@ func Load(configPath string) (*Config, error) {
 {{- end}}
 {{- if .Auth.EnvVarSpecs}}
 {{- range .Auth.EnvVarSpecs}}
-	if v := cliutil.EnvOverride("{{.Name}}"); v != "" {
+	if v := cliutil.EnvOverride({{printf "%q" .Name}}); v != "" {
 		cfg.{{resolveEnvVarField .Name}} = v
 		cfg.markEnvOverride("{{resolveEnvVarField .Name}}")
 		cfg.AuthSource = "env:{{.Name}}"
@@ -295,7 +295,7 @@ func Load(configPath string) (*Config, error) {
 {{- else if .Auth.EnvVars}}
 	// fallback to legacy EnvVars when EnvVarSpecs is empty
 {{- range .Auth.EnvVars}}
-	if v := cliutil.EnvOverride("{{.}}"); v != "" {
+	if v := cliutil.EnvOverride({{printf "%q" .}}); v != "" {
 		cfg.{{resolveEnvVarField .}} = v
 		cfg.markEnvOverride("{{resolveEnvVarField .}}")
 		cfg.AuthSource = "env:{{.}}"
@@ -311,7 +311,7 @@ func Load(configPath string) (*Config, error) {
 {{- range .Auth.AdditionalHeaders}}
 	// Do not stamp AuthSource from a sibling env var. Doctor reads that field
 	// as the primary credential and reports other schemes on their own.
-	if v := cliutil.EnvOverride("{{.EnvVar.Name}}"); v != "" {
+	if v := cliutil.EnvOverride({{printf "%q" .EnvVar.Name}}); v != "" {
 		cfg.{{resolveEnvVarField .EnvVar.Name}} = v
 		cfg.markEnvOverride("{{resolveEnvVarField .EnvVar.Name}}")
 	}
@@ -429,16 +429,16 @@ func Load(configPath string) (*Config, error) {
 {{- end}}
 {{- range .EndpointTemplateVars}}
 {{- if endpointTemplateDefault .}}
-	if v := strings.TrimSpace(cliutil.EnvOverride("{{endpointTemplateEnvName .}}")); v != "" {
-		cfg.TemplateVars["{{.}}"] = normalizeEndpointTemplateValue(v)
-	} else if strings.TrimSpace(cfg.TemplateVars["{{.}}"]) == "" {
-		cfg.TemplateVars["{{.}}"] = {{printf "%q" (endpointTemplateDefault .)}}
+	if v := strings.TrimSpace(cliutil.EnvOverride({{printf "%q" (endpointTemplateEnvName .)}})); v != "" {
+		cfg.TemplateVars[{{printf "%q" .}}] = normalizeEndpointTemplateValue(v)
+	} else if strings.TrimSpace(cfg.TemplateVars[{{printf "%q" .}}]) == "" {
+		cfg.TemplateVars[{{printf "%q" .}}] = {{printf "%q" (endpointTemplateDefault .)}}
 	}
 {{- else}}
-	if v := strings.TrimSpace(cliutil.EnvOverride("{{endpointTemplateEnvName .}}")); v != "" {
-		cfg.TemplateVars["{{.}}"] = v
+	if v := strings.TrimSpace(cliutil.EnvOverride({{printf "%q" (endpointTemplateEnvName .)}})); v != "" {
+		cfg.TemplateVars[{{printf "%q" .}}] = v
 	} else if verifyMode {
-		cfg.TemplateVars["{{.}}"] = "{{.}}_placeholder"
+		cfg.TemplateVars[{{printf "%q" .}}] = "{{.}}_placeholder"
 	}
 {{- end}}
 {{- end}}
@@ -753,19 +753,19 @@ func (c *Config) CredentialRouteBlocked() bool {
 func (c *Config) envHasCredential() bool {
 {{- if .Auth.EnvVarSpecs}}
 {{- range .Auth.EnvVarSpecs}}
-	if strings.TrimSpace(cliutil.EnvOverride("{{.Name}}")) != "" {
+	if strings.TrimSpace(cliutil.EnvOverride({{printf "%q" .Name}})) != "" {
 		return true
 	}
 {{- end}}
 {{- else if .Auth.EnvVars}}
 {{- range .Auth.EnvVars}}
-	if strings.TrimSpace(cliutil.EnvOverride("{{.}}")) != "" {
+	if strings.TrimSpace(cliutil.EnvOverride({{printf "%q" .}})) != "" {
 		return true
 	}
 {{- end}}
 {{- end}}
 {{- range .Auth.AdditionalHeaders}}
-	if strings.TrimSpace(cliutil.EnvOverride("{{.EnvVar.Name}}")) != "" {
+	if strings.TrimSpace(cliutil.EnvOverride({{printf "%q" .EnvVar.Name}})) != "" {
 		return true
 	}
 {{- end}}
@@ -990,7 +990,7 @@ func (c *Config) AuthHeader() string {
 	}
 {{- end}}
 {{- end}}
-	credentials := basicAuthPayload("{{.Auth.Format}}", map[string]string{
+	credentials := basicAuthPayload({{printf "%q" .Auth.Format}}, map[string]string{
 {{- $basicAuthEnvVarCount := len $basicAuthEnvVars}}
 {{- $firstBasicAuthPlaceholder := ""}}
 {{- if gt $basicAuthEnvVarCount 0}}
@@ -999,7 +999,7 @@ func (c *Config) AuthHeader() string {
 {{- range $i, $env := $basicAuthEnvVars}}
 {{- $placeholder := envVarPlaceholder .Name}}
 		"{{envVarPlaceholder .Name}}": c.{{resolveEnvVarField .Name}},
-		"{{.Name}}": c.{{resolveEnvVarField .Name}},
+		{{printf "%q" .Name}}: c.{{resolveEnvVarField .Name}},
 {{- if and (eq $i 0) (eq $basicAuthEnvVarCount 1)}}
 {{- if ne $placeholder "token"}}
 		"token": c.{{resolveEnvVarField .Name}},
@@ -1040,7 +1040,7 @@ func (c *Config) AuthHeader() string {
 		{{- if $.Auth.Format}}
 		return applyAuthFormat({{printf "%q" $.Auth.Format}}, map[string]string{
 			"{{envVarPlaceholder .Name}}": c.{{resolveEnvVarField .Name}},
-			"{{.Name}}": c.{{resolveEnvVarField .Name}},
+			{{printf "%q" .Name}}: c.{{resolveEnvVarField .Name}},
 			{{- if ne (envVarPlaceholder .Name) "token"}}
 			"token": c.{{resolveEnvVarField .Name}},
 			{{- end}}
@@ -1088,7 +1088,7 @@ func (c *Config) AuthHeader() string {
 		"{{envVarPlaceholder .Name}}": c.{{resolveEnvVarField .Name}},
 	{{- end}}
 	{{- if ne .Name "token"}}
-		"{{.Name}}": c.{{resolveEnvVarField .Name}},
+		{{printf "%q" .Name}}: c.{{resolveEnvVarField .Name}},
 	{{- end}}
 	{{- end}}
 	{{- end}}
@@ -1099,7 +1099,7 @@ func (c *Config) AuthHeader() string {
 		"{{envVarPlaceholder .}}": c.{{resolveEnvVarField .}},
 	{{- end}}
 	{{- if ne . "token"}}
-		"{{.}}": c.{{resolveEnvVarField .}},
+		{{printf "%q" .}}: c.{{resolveEnvVarField .}},
 	{{- end}}
 	{{- end}}
 	{{- end}}
@@ -1135,12 +1135,12 @@ func (c *Config) AuthHeader() string {
 		{{- if .Auth.Format}}
 		return applyAuthFormat({{printf "%q" .Auth.Format}}, map[string]string{"access_token": c.AccessToken, "token": c.AccessToken})
 		{{- else}}
-		return "{{.Auth.HeaderPrefix}} " + c.AccessToken
+		return "{{oneline .Auth.HeaderPrefix}} " + c.AccessToken
 		{{- end}}
 	}
 {{- if oauth2DirectBearerEnvFallback .Auth}}
 {{- with $canonicalEnvVar}}
-	// A directly-held bearer in {{.Name}} (a pasted access token, or a
+	// A directly-held bearer in {{commentLine .Name}} (a pasted access token, or a
 	// service-account key with the same wire shape) authenticates when no
 	// minted token exists. Auth-flow inputs (client ID/secret) never reach
 	// this fallback: their env-var kind excludes them from emission here.
@@ -1154,7 +1154,7 @@ func (c *Config) AuthHeader() string {
 			{{- end}}
 		})
 		{{- else}}
-		return "{{$.Auth.HeaderPrefix}} " + c.{{resolveEnvVarField .Name}}
+		return "{{oneline $.Auth.HeaderPrefix}} " + c.{{resolveEnvVarField .Name}}
 		{{- end}}
 	}
 {{- end}}
@@ -1169,7 +1169,7 @@ func (c *Config) AuthHeader() string {
 		{{- if .Auth.Format}}
 		return applyAuthFormat({{printf "%q" .Auth.Format}}, map[string]string{"access_token": c.AccessToken, "token": c.AccessToken})
 		{{- else}}
-		return "{{.Auth.HeaderPrefix}} " + c.AccessToken
+		return "{{oneline .Auth.HeaderPrefix}} " + c.AccessToken
 		{{- end}}
 	}
 {{- else}}
@@ -1182,7 +1182,7 @@ func (c *Config) AuthHeader() string {
 		{{- if .Auth.Format}}
 		return applyAuthFormat({{printf "%q" .Auth.Format}}, map[string]string{"access_token": c.AccessToken, "token": c.AccessToken})
 		{{- else}}
-		return "{{.Auth.HeaderPrefix}} " + c.AccessToken
+		return "{{oneline .Auth.HeaderPrefix}} " + c.AccessToken
 		{{- end}}
 	}
 {{- else}}
@@ -1197,7 +1197,7 @@ func (c *Config) AuthHeader() string {
 		{{- if $.Auth.Format}}
 		return applyAuthFormat({{printf "%q" $.Auth.Format}}, map[string]string{
 			"{{envVarPlaceholder .Name}}": c.{{resolveEnvVarField .Name}},
-			"{{.Name}}": c.{{resolveEnvVarField .Name}},
+			{{printf "%q" .Name}}: c.{{resolveEnvVarField .Name}},
 			{{- if ne (envVarPlaceholder .Name) "token"}}
 			"token": c.{{resolveEnvVarField .Name}},
 			{{- end}}
@@ -1206,7 +1206,7 @@ func (c *Config) AuthHeader() string {
 			{{- end}}
 		})
 		{{- else}}
-		return "{{$.Auth.HeaderPrefix}} " + c.{{resolveEnvVarField .Name}}
+		return "{{oneline $.Auth.HeaderPrefix}} " + c.{{resolveEnvVarField .Name}}
 		{{- end}}
 	}
 {{- end}}
@@ -1220,7 +1220,7 @@ func (c *Config) AuthHeader() string {
 		{{- if $.Auth.Format}}
 		return applyAuthFormat({{printf "%q" $.Auth.Format}}, map[string]string{
 			"{{envVarPlaceholder .Name}}": c.{{resolveEnvVarField .Name}},
-			"{{.Name}}": c.{{resolveEnvVarField .Name}},
+			{{printf "%q" .Name}}: c.{{resolveEnvVarField .Name}},
 			{{- if ne (envVarPlaceholder .Name) "token"}}
 			"token": c.{{resolveEnvVarField .Name}},
 			{{- end}}
@@ -1229,7 +1229,7 @@ func (c *Config) AuthHeader() string {
 			{{- end}}
 		})
 		{{- else}}
-		return "{{$.Auth.HeaderPrefix}} " + c.{{resolveEnvVarField .Name}}
+		return "{{oneline $.Auth.HeaderPrefix}} " + c.{{resolveEnvVarField .Name}}
 		{{- end}}
 	}
 {{- end}}
@@ -1241,7 +1241,7 @@ func (c *Config) AuthHeader() string {
 		{{- if $.Auth.Format}}
 		return applyAuthFormat({{printf "%q" $.Auth.Format}}, map[string]string{
 			"{{envVarPlaceholder .Name}}": c.{{resolveEnvVarField .Name}},
-			"{{.Name}}": c.{{resolveEnvVarField .Name}},
+			{{printf "%q" .Name}}: c.{{resolveEnvVarField .Name}},
 			{{- if ne (envVarPlaceholder .Name) "token"}}
 			"token": c.{{resolveEnvVarField .Name}},
 			{{- end}}
@@ -1250,7 +1250,7 @@ func (c *Config) AuthHeader() string {
 			{{- end}}
 		})
 		{{- else}}
-		return "{{$.Auth.HeaderPrefix}} " + c.{{resolveEnvVarField .Name}}
+		return "{{oneline $.Auth.HeaderPrefix}} " + c.{{resolveEnvVarField .Name}}
 		{{- end}}
 	}
 {{- end}}
@@ -1262,7 +1262,7 @@ func (c *Config) AuthHeader() string {
 		{{- if .Auth.Format}}
 		return applyAuthFormat({{printf "%q" .Auth.Format}}, map[string]string{"access_token": c.AccessToken, "token": c.AccessToken})
 		{{- else}}
-		return "{{.Auth.HeaderPrefix}} " + c.AccessToken
+		return "{{oneline .Auth.HeaderPrefix}} " + c.AccessToken
 		{{- end}}
 	}
 {{- end}}
@@ -1277,7 +1277,7 @@ func (c *Config) AuthHeader() string {
 		{{- if $.Auth.Format}}
 		return applyAuthFormat({{printf "%q" $.Auth.Format}}, map[string]string{
 			"{{envVarPlaceholder .Name}}": c.{{resolveEnvVarField .Name}},
-			"{{.Name}}": c.{{resolveEnvVarField .Name}},
+			{{printf "%q" .Name}}: c.{{resolveEnvVarField .Name}},
 			{{- if ne (envVarPlaceholder .Name) "token"}}
 			"token": c.{{resolveEnvVarField .Name}},
 			{{- end}}
@@ -1286,7 +1286,7 @@ func (c *Config) AuthHeader() string {
 			{{- end}}
 		})
 		{{- else}}
-		return ensureAuthScheme("{{$.Auth.HeaderPrefix}}", c.{{resolveEnvVarField .Name}})
+		return ensureAuthScheme({{printf "%q" $.Auth.HeaderPrefix}}, c.{{resolveEnvVarField .Name}})
 		{{- end}}
 	}
 {{- end}}
@@ -1297,7 +1297,7 @@ func (c *Config) AuthHeader() string {
 		{{- if $.Auth.Format}}
 		return applyAuthFormat({{printf "%q" $.Auth.Format}}, map[string]string{
 			"{{envVarPlaceholder .Name}}": c.{{resolveEnvVarField .Name}},
-			"{{.Name}}": c.{{resolveEnvVarField .Name}},
+			{{printf "%q" .Name}}: c.{{resolveEnvVarField .Name}},
 			{{- if ne (envVarPlaceholder .Name) "token"}}
 			"token": c.{{resolveEnvVarField .Name}},
 			{{- end}}
@@ -1306,7 +1306,7 @@ func (c *Config) AuthHeader() string {
 			{{- end}}
 		})
 		{{- else}}
-		return ensureAuthScheme("{{$.Auth.HeaderPrefix}}", c.{{resolveEnvVarField .Name}})
+		return ensureAuthScheme({{printf "%q" $.Auth.HeaderPrefix}}, c.{{resolveEnvVarField .Name}})
 		{{- end}}
 	}
 	{{- end}}
@@ -1316,7 +1316,7 @@ func (c *Config) AuthHeader() string {
 		{{- if .Auth.Format}}
 		return applyAuthFormat({{printf "%q" .Auth.Format}}, map[string]string{"access_token": c.AccessToken, "token": c.AccessToken})
 		{{- else}}
-		return ensureAuthScheme("{{.Auth.HeaderPrefix}}", c.AccessToken)
+		return ensureAuthScheme({{printf "%q" .Auth.HeaderPrefix}}, c.AccessToken)
 		{{- end}}
 	}
 	return ""
@@ -1326,20 +1326,20 @@ func (c *Config) AuthHeader() string {
 {{- range .Auth.EnvVarSpecs}}
 	if c.{{resolveEnvVarField .Name}} != "" {
 		c.stampAuthSource("env:{{.Name}}", false)
-		return ensureAuthScheme("{{$.Auth.HeaderPrefix}}", c.{{resolveEnvVarField .Name}})
+		return ensureAuthScheme({{printf "%q" $.Auth.HeaderPrefix}}, c.{{resolveEnvVarField .Name}})
 	}
 {{- end}}
 {{- else}}
 	{{- with $canonicalEnvVar}}
 	if c.{{resolveEnvVarField .Name}} != "" {
 		c.stampAuthSource("env:{{.Name}}", false)
-		return ensureAuthScheme("{{$.Auth.HeaderPrefix}}", c.{{resolveEnvVarField .Name}})
+		return ensureAuthScheme({{printf "%q" $.Auth.HeaderPrefix}}, c.{{resolveEnvVarField .Name}})
 	}
 	{{- end}}
 {{- end}}
 	if c.AccessToken != "" {
 		c.stampAuthSource("chrome-composed", false)
-		return ensureAuthScheme("{{.Auth.HeaderPrefix}}", c.AccessToken)
+		return ensureAuthScheme({{printf "%q" .Auth.HeaderPrefix}}, c.AccessToken)
 	}
 	return ""
 {{- else}}
@@ -3163,8 +3163,8 @@ func (c *Config) ClearTokens() error {
 {{- end}}
 {{- range .CredentialFields}}
 	c.{{.GoField}} = ""
-	delete(c.envOverrides, "{{.GoField}}")
-	c.updateFileConfigField("{{.GoField}}")
+	delete(c.envOverrides, {{printf "%q" .GoField}})
+	c.updateFileConfigField({{printf "%q" .GoField}})
 {{- end}}
 {{- if .HasRequiredRoles}}
 	c.AuthRole = ""

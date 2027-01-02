@@ -120,7 +120,7 @@ func RegisterIntents(s *server.MCPServer) {
 }
 
 {{range .MCP.Intents}}
-// handle{{pascal .Name}} runs the {{.Name}} intent: {{composeIntentToolDescription $.APISpec .}}
+// handle{{pascal .Name}} runs the {{commentLine .Name}} intent: {{commentLine (composeIntentToolDescription $.APISpec .)}}
 func handle{{pascal .Name}}(ctx context.Context, req mcplib.CallToolRequest) (*mcplib.CallToolResult, error) {
 {{- if $.HasRequiredRoles}}
 	cfg, err := newMCPConfig()
@@ -158,7 +158,7 @@ func handle{{pascal .Name}}(ctx context.Context, req mcplib.CallToolRequest) (*m
 	scope := map[string]any{"input": input}
 
 {{range $i, $step := .Steps}}
-	// Step {{add $i 1}}: {{$step.Endpoint}}
+	// Step {{add $i 1}}: {{commentLine $step.Endpoint}}
 	{
 		params := map[string]any{}
 {{- range $paramName, $expr := $step.Bind}}
@@ -168,7 +168,7 @@ func handle{{pascal .Name}}(ctx context.Context, req mcplib.CallToolRequest) (*m
 {{- end}}
 		resp, err := callIntentEndpoint(ctx, c, {{if $.HasRequiredRoles}}cfg, {{end}}{{printf "%q" $step.Endpoint}}, params)
 		if err != nil {
-			return mcplib.NewToolResultError(fmt.Sprintf("step %d ({{$step.Endpoint}}) failed: %v", {{add $i 1}}, err)), nil
+			return mcplib.NewToolResultError(fmt.Sprintf("step %d ({{oneline $step.Endpoint}}) failed: %v", {{add $i 1}}, err)), nil
 		}
 {{- if $step.Capture}}
 		scope[{{printf "%q" $step.Capture}}] = resp
@@ -206,7 +206,7 @@ func handle{{pascal .Name}}(ctx context.Context, req mcplib.CallToolRequest) (*m
 {{end}}
 
 {{range .RecipeIntents}}
-// handle{{pascal .Name}} runs the {{.Name}} recipe intent: {{.Description}}
+// handle{{pascal .Name}} runs the {{commentLine .Name}} recipe intent: {{commentLine .Description}}
 func handle{{pascal .Name}}(ctx context.Context, req mcplib.CallToolRequest) (*mcplib.CallToolResult, error) {
 	if recipeCLIPathErr != nil {
 		return mcplib.NewToolResultError(fmt.Sprintf("companion CLI binary not found: %v", recipeCLIPathErr)), nil

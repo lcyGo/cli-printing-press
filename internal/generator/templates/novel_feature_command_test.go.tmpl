@@ -12,7 +12,7 @@ import (
 	"{{modulePath}}/internal/cliutil/testenv"
 )
 
-// TestNovel{{.Ident}}HelpWires smoke-tests that the {{.CommandPath}} command
+// TestNovel{{.Ident}}HelpWires smoke-tests that the {{commentLine .CommandPath}} command
 // resolves at runtime and renders useful --help output. Catches wiring
 // regressions (missing AddCommand, panicking RunE on --help, etc.) before
 // review. Keep this smoke test when adding behavior-specific cases.
@@ -24,12 +24,12 @@ func TestNovel{{.Ident}}HelpWires(t *testing.T) {
 	cmd.SetOut(&out)
 	cmd.SetErr(&out)
 	if err := cmd.Execute(); err != nil {
-		t.Fatalf("{{.CommandPath}} --help error = %v (novel command not wired correctly?)", err)
+		t.Fatalf("{{oneline .CommandPath}} --help error = %v (novel command not wired correctly?)", err)
 	}
 	help := out.String()
 	for _, want := range []string{"Usage:", {{printf "%q" .CommandLeaf}}} {
 		if !strings.Contains(help, want) {
-			t.Fatalf("{{.CommandPath}} --help missing %q in output:\n%s", want, help)
+			t.Fatalf("{{oneline .CommandPath}} --help missing %q in output:\n%s", want, help)
 		}
 	}
 }

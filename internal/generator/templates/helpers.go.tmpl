@@ -850,7 +850,7 @@ type Persona string
 
 const (
 {{- range .Roles}}
-	Persona{{pascal .}} Persona = "{{.}}"
+	Persona{{pascal .}} Persona = {{printf "%q" .}}
 {{- end}}
 )
 

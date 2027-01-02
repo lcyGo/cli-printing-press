@@ -203,7 +203,7 @@ type APISpec struct {
 	// (e.g. "Company GOAT", "Cal.com", "PokéAPI") to preserve unusual
 	// capitalization or punctuation; when empty the generator title-cases
 	// Name as a fallback.
-	DisplayName string `yaml:"display_name,omitempty" json:"display_name,omitempty"`
+	DisplayName string `yaml:"display_name,omitempty" json:"display_name,omitempty" pp:"prose"`
 	// DisplayNameDerivedFromTitle marks OpenAPI parser fallbacks from
 	// info.title. Manifest regeneration may replace that fallback, but must
 	// not replace explicit display_name / x-display-name values.
@@ -220,7 +220,7 @@ type APISpec struct {
 	// Description describes the API itself ("REST API for ordering pizza").
 	// It flows into generated docs and SKILL.md but is intentionally NOT used
 	// as the printed CLI's --help text; that's CLIDescription's job.
-	Description string `yaml:"description" json:"description"`
+	Description string `yaml:"description" json:"description" pp:"prose"`
 	// CLIDescription, when set, becomes the printed CLI's root cobra command
 	// `Short:` text. Spec authors should phrase it as what the CLI does
 	// ("Order Seattle pizza from the terminal"), not what the API is. When
@@ -228,7 +228,7 @@ type APISpec struct {
 	// then to a generic "Manage <api> resources via the <api> API". Adding
 	// this field eliminates a recurring manual rewrite step that the main
 	// skill used to instruct Claude to perform after every generation.
-	CLIDescription string `yaml:"cli_description,omitempty" json:"cli_description,omitempty"`
+	CLIDescription string `yaml:"cli_description,omitempty" json:"cli_description,omitempty" pp:"prose"`
 	Version        string `yaml:"version" json:"version"`
 	BaseURL        string `yaml:"base_url" json:"base_url"`
 	BasePath       string `yaml:"base_path,omitempty" json:"base_path,omitempty"`
@@ -283,7 +283,7 @@ type APISpec struct {
 	// has a real URL to probe. Path-positional templates (x-tenant-env-var
 	// style) leave this empty; there is no spec-level default for a
 	// tenant ID.
-	EndpointTemplateVarDefaults map[string]string `yaml:"endpoint_template_var_defaults,omitempty" json:"endpoint_template_var_defaults,omitempty"`
+	EndpointTemplateVarDefaults map[string]string `yaml:"endpoint_template_var_defaults,omitempty" json:"endpoint_template_var_defaults,omitempty" pp:"prose"`
 	// Creator is the permanent original author of the CLI (the human who
 	// first got it accepted into the library). Top-billed on every
 	// attribution surface; never reassigned by a reprint or later
@@ -327,7 +327,7 @@ type APISpec struct {
 	Regions          []string            `yaml:"regions,omitempty" json:"regions,omitempty"`              // geographic availability/scope tokens (ISO 3166-1 alpha-2 like NL, EU, or * for global)
 	APILanguage      string              `yaml:"api_language,omitempty" json:"api_language,omitempty"`    // BCP 47 language tag for the API's native/domain language
 	Auth             AuthConfig          `yaml:"auth" json:"auth"`
-	AuthWarnings     []string            `yaml:"auth_warnings,omitempty" json:"auth_warnings,omitempty"`
+	AuthWarnings     []string            `yaml:"auth_warnings,omitempty" json:"auth_warnings,omitempty" pp:"prose"`
 	Roles            []string            `yaml:"roles,omitempty" json:"roles,omitempty"` // per-spec authenticated persona labels that endpoints may require (e.g. parent, teacher, admin)
 	TierRouting      TierRoutingConfig   `yaml:"tier_routing,omitempty" json:"tier_routing,omitzero"`
 	RequiredHeaders  []RequiredHeader    `yaml:"required_headers,omitempty" json:"required_headers,omitempty"`
@@ -384,7 +384,7 @@ func (s *APISpec) SyncDefaultConcurrency() int {
 type StreamingConfig struct {
 	Transport      string                  `yaml:"transport,omitempty" json:"transport,omitempty"`
 	URL            string                  `yaml:"url,omitempty" json:"url,omitempty"`
-	SubscribeShape string                  `yaml:"subscribe_shape,omitempty" json:"subscribe_shape,omitempty"`
+	SubscribeShape string                  `yaml:"subscribe_shape,omitempty" json:"subscribe_shape,omitempty" pp:"rawstring"`
 	Framing        string                  `yaml:"framing,omitempty" json:"framing,omitempty"`
 	Metadata       StreamingMetadataConfig `yaml:"metadata,omitempty" json:"metadata,omitzero"`
 }
@@ -976,9 +976,9 @@ func resourceHasRequiredRoles(resource Resource) bool {
 // template only sees .Resources and silently omits hand-written
 // commands, which is the drift class that motivated this field.
 type ExtraCommand struct {
-	Name        string `yaml:"name" json:"name"`                     // command path, e.g. "boxscore" or "tv airing-today"
-	Description string `yaml:"description" json:"description"`       // one-line description rendered after a dash
-	Args        string `yaml:"args,omitempty" json:"args,omitempty"` // optional positional arg signature, e.g. "<event_id>" or "<team1> <team2>"
+	Name        string `yaml:"name" json:"name"`                                // command path, e.g. "boxscore" or "tv airing-today"
+	Description string `yaml:"description" json:"description" pp:"prose"`       // one-line description rendered after a dash
+	Args        string `yaml:"args,omitempty" json:"args,omitempty" pp:"prose"` // optional positional arg signature, e.g. "<event_id>" or "<team1> <team2>"
 }
 
 // IsSynthetic reports whether this spec declares a multi-source / combo CLI
@@ -1300,7 +1300,7 @@ type RequiredHeader struct {
 
 type BearerRefreshConfig struct {
 	BundleURL string `yaml:"bundle_url,omitempty" json:"bundle_url,omitempty"`
-	Pattern   string `yaml:"pattern,omitempty" json:"pattern,omitempty"`
+	Pattern   string `yaml:"pattern,omitempty" json:"pattern,omitempty" pp:"prose"`
 }
 
 func (c BearerRefreshConfig) Enabled() bool {
@@ -1315,13 +1315,13 @@ type AuthConfig struct {
 	Format                 string       `yaml:"format" json:"format"`
 	EnvVars                []string     `yaml:"env_vars" json:"env_vars"`
 	EnvVarSpecs            []AuthEnvVar `yaml:"env_var_specs,omitempty" json:"env_var_specs,omitempty"`
-	Optional               bool         `yaml:"optional,omitempty" json:"optional,omitempty"`         // true when the key enhances a subset of features (e.g., USDA nutrition backfill) rather than gating core functionality; doctor treats unconfigured optional auth as INFO not FAIL and README frames the section as "Optional"
-	Scheme                 string       `yaml:"scheme,omitempty" json:"scheme,omitempty"`             // OpenAPI security scheme name
-	In                     string       `yaml:"in,omitempty" json:"in,omitempty"`                     // header, query, cookie
-	KeyURL                 string       `yaml:"key_url,omitempty" json:"key_url,omitempty"`           // URL where users can register for an API key
-	Instructions           string       `yaml:"instructions,omitempty" json:"instructions,omitempty"` // one-line guidance shown alongside KeyURL, e.g. "Settings → Personal access tokens → Generate new"
-	Title                  string       `yaml:"title,omitempty" json:"title,omitempty"`               // user-facing credential field title for install/config surfaces
-	Description            string       `yaml:"description,omitempty" json:"description,omitempty"`
+	Optional               bool         `yaml:"optional,omitempty" json:"optional,omitempty"`                    // true when the key enhances a subset of features (e.g., USDA nutrition backfill) rather than gating core functionality; doctor treats unconfigured optional auth as INFO not FAIL and README frames the section as "Optional"
+	Scheme                 string       `yaml:"scheme,omitempty" json:"scheme,omitempty"`                        // OpenAPI security scheme name
+	In                     string       `yaml:"in,omitempty" json:"in,omitempty"`                                // header, query, cookie
+	KeyURL                 string       `yaml:"key_url,omitempty" json:"key_url,omitempty"`                      // URL where users can register for an API key
+	Instructions           string       `yaml:"instructions,omitempty" json:"instructions,omitempty" pp:"prose"` // one-line guidance shown alongside KeyURL, e.g. "Settings → Personal access tokens → Generate new"
+	Title                  string       `yaml:"title,omitempty" json:"title,omitempty" pp:"prose"`               // user-facing credential field title for install/config surfaces
+	Description            string       `yaml:"description,omitempty" json:"description,omitempty" pp:"prose"`
 	AuthorizationURL       string       `yaml:"authorization_url,omitempty" json:"authorization_url,omitempty"`
 	DeviceAuthorizationURL string       `yaml:"device_authorization_url,omitempty" json:"device_authorization_url,omitempty"`
 	TokenURL               string       `yaml:"token_url,omitempty" json:"token_url,omitempty"`
@@ -1336,9 +1336,9 @@ type AuthConfig struct {
 	// `press-auth login` without prompting the user. All three are
 	// optional; omit them when the API's login surface is too dynamic
 	// to declare statically (the user will be told what to type instead).
-	LoginURL              string `yaml:"login_url,omitempty" json:"login_url,omitempty"`                             // https URL where the controlled Chrome window should land for login (http allowed only for localhost / 127.0.0.1)
-	LoginCompleteSelector string `yaml:"login_complete_selector,omitempty" json:"login_complete_selector,omitempty"` // optional CSS selector whose appearance signals login is complete (e.g. `a[href*=signout]`); passed through verbatim
-	JWTCarrierCookie      string `yaml:"jwt_carrier_cookie,omitempty" json:"jwt_carrier_cookie,omitempty"`           // name of the cookie carrying the JWT whose exp claim drives lazy refresh; should match one of Cookies
+	LoginURL              string `yaml:"login_url,omitempty" json:"login_url,omitempty"`                                        // https URL where the controlled Chrome window should land for login (http allowed only for localhost / 127.0.0.1)
+	LoginCompleteSelector string `yaml:"login_complete_selector,omitempty" json:"login_complete_selector,omitempty" pp:"prose"` // optional CSS selector whose appearance signals login is complete (e.g. `a[href*=signout]`); passed through verbatim
+	JWTCarrierCookie      string `yaml:"jwt_carrier_cookie,omitempty" json:"jwt_carrier_cookie,omitempty"`                      // name of the cookie carrying the JWT whose exp claim drives lazy refresh; should match one of Cookies
 
 	// VerifyPath is an optional path appended to base_url that the doctor
 	// command probes to validate credentials. Set this to a known-good
@@ -1360,14 +1360,14 @@ type AuthConfig struct {
 	// When set, the doctor treats HTTP 2xx with no top-level `errors` array
 	// as verified and 401/403 as rejected. Mutually informative with
 	// VerifyPath: if both are set, VerifyPath wins (REST probe is cheaper).
-	VerifyQuery string `yaml:"verify_query,omitempty" json:"verify_query,omitempty"`
+	VerifyQuery string `yaml:"verify_query,omitempty" json:"verify_query,omitempty" pp:"prose"`
 
 	// Browser-session verification fields. Used when a website-facing CLI
 	// depends on browser-derived cookies or clearance state for its required
 	// happy path. The generator emits validation and proof handling, and the
 	// shipcheck pipeline treats a missing proof as a blocker.
 	RequiresBrowserSession         bool   `yaml:"requires_browser_session,omitempty" json:"requires_browser_session,omitempty"`
-	BrowserSessionReason           string `yaml:"browser_session_reason,omitempty" json:"browser_session_reason,omitempty"`
+	BrowserSessionReason           string `yaml:"browser_session_reason,omitempty" json:"browser_session_reason,omitempty" pp:"prose"`
 	BrowserSessionValidationPath   string `yaml:"browser_session_validation_path,omitempty" json:"browser_session_validation_path,omitempty"`
 	BrowserSessionValidationMethod string `yaml:"browser_session_validation_method,omitempty" json:"browser_session_validation_method,omitempty"`
 
@@ -1491,7 +1491,7 @@ type AuthEnvVar struct {
 	Kind        AuthEnvVarKind `yaml:"kind,omitempty" json:"kind,omitempty"`
 	Required    bool           `yaml:"required" json:"required"`
 	Sensitive   bool           `yaml:"sensitive" json:"sensitive"` // orthogonal to Kind; drives redaction policy
-	Description string         `yaml:"description,omitempty" json:"description,omitempty"`
+	Description string         `yaml:"description,omitempty" json:"description,omitempty" pp:"prose"`
 	Inferred    bool           `yaml:"inferred,omitempty" json:"inferred,omitempty"`
 }
 
@@ -2317,13 +2317,13 @@ type ShareConfig struct {
 // outer map key (e.g., "country", "team"); each value is an ordered list
 // of canonical entities and their aliases.
 type LearnConfig struct {
-	Enabled           bool                    `yaml:"enabled" json:"enabled,omitempty"`                                   // master switch; when false, the loop's commands and pre-seeding hook are not emitted
-	Disabled          bool                    `yaml:"disabled,omitempty" json:"disabled,omitempty"`                       // generation-time opt-out. A plain Enabled bool cannot distinguish "explicitly off" from "absent" once the generator defaults the loop on, so this is the authoritative off switch. Contradicts an explicit enabled: true and is rejected at parse time.
-	EnabledSet        bool                    `yaml:"-" json:"-"`                                                         // internal presence bit: legacy specs with learn.enabled: false remain opted out when the default-on pass runs.
-	TickerPatterns    []string                `yaml:"ticker_patterns,omitempty" json:"ticker_patterns,omitempty"`         // Go regexp patterns the recall path uses to recognize resource identifiers in free-text. Each value must compile via regexp.Compile and must not empty QueryFamily for seeded playbook examples.
-	Stopwords         []string                `yaml:"stopwords,omitempty" json:"stopwords,omitempty"`                     // domain-specific stopwords stripped from queries before recall match; merged with a built-in default set. Whitespace-only entries are dropped at parse time.
-	Synonyms          map[string]string       `yaml:"synonyms,omitempty" json:"synonyms,omitempty"`                       // per-CLI variant -> canonical query-phrasing folds (e.g., "last night" -> "yesterday") applied symmetrically at write and read so same-referent phrasings share one query family. Keys and values must be lowercase; chains are rejected so folding is a single hop.
-	EntityLookupSeeds map[string][]LookupSeed `yaml:"entity_lookup_seeds,omitempty" json:"entity_lookup_seeds,omitempty"` // canonical-name + aliases table keyed by seed kind (e.g., "country"). Used by the recall path to substitute one entity for another and generalize learned templates.
+	Enabled           bool                    `yaml:"enabled" json:"enabled,omitempty"`                                          // master switch; when false, the loop's commands and pre-seeding hook are not emitted
+	Disabled          bool                    `yaml:"disabled,omitempty" json:"disabled,omitempty"`                              // generation-time opt-out. A plain Enabled bool cannot distinguish "explicitly off" from "absent" once the generator defaults the loop on, so this is the authoritative off switch. Contradicts an explicit enabled: true and is rejected at parse time.
+	EnabledSet        bool                    `yaml:"-" json:"-"`                                                                // internal presence bit: legacy specs with learn.enabled: false remain opted out when the default-on pass runs.
+	TickerPatterns    []string                `yaml:"ticker_patterns,omitempty" json:"ticker_patterns,omitempty" pp:"rawstring"` // Go regexp patterns the recall path uses to recognize resource identifiers in free-text. Each value must compile via regexp.Compile and must not empty QueryFamily for seeded playbook examples.
+	Stopwords         []string                `yaml:"stopwords,omitempty" json:"stopwords,omitempty" pp:"prose"`                 // domain-specific stopwords stripped from queries before recall match; merged with a built-in default set. Whitespace-only entries are dropped at parse time.
+	Synonyms          map[string]string       `yaml:"synonyms,omitempty" json:"synonyms,omitempty" pp:"prose"`                   // per-CLI variant -> canonical query-phrasing folds (e.g., "last night" -> "yesterday") applied symmetrically at write and read so same-referent phrasings share one query family. Keys and values must be lowercase; chains are rejected so folding is a single hop.
+	EntityLookupSeeds map[string][]LookupSeed `yaml:"entity_lookup_seeds,omitempty" json:"entity_lookup_seeds,omitempty"`        // canonical-name + aliases table keyed by seed kind (e.g., "country"). Used by the recall path to substitute one entity for another and generalize learned templates.
 }
 
 func (c *LearnConfig) UnmarshalYAML(value *yaml.Node) error {
@@ -2356,8 +2356,8 @@ func (c *LearnConfig) UnmarshalJSON(data []byte) error {
 // stores against; Aliases are the alternate strings the recall path
 // recognizes as referring to the same entity.
 type LookupSeed struct {
-	Canonical string   `yaml:"canonical" json:"canonical"`                 // canonical entity name (required, non-empty)
-	Aliases   []string `yaml:"aliases,omitempty" json:"aliases,omitempty"` // alternate strings that resolve to Canonical
+	Canonical string   `yaml:"canonical" json:"canonical" pp:"prose"`                 // canonical entity name (required, non-empty)
+	Aliases   []string `yaml:"aliases,omitempty" json:"aliases,omitempty" pp:"prose"` // alternate strings that resolve to Canonical
 }
 
 // MCPConfig declares how the generated MCP server binary is shaped. When the
@@ -2415,7 +2415,7 @@ type MCPConfig struct {
 // pattern, not here.
 type Intent struct {
 	Name        string        `yaml:"name" json:"name"`                           // MCP tool name; snake_case, unique within the spec
-	Description string        `yaml:"description" json:"description"`             // agent-facing description; should name the *intent*, not the endpoints
+	Description string        `yaml:"description" json:"description" pp:"prose"`  // agent-facing description; should name the *intent*, not the endpoints
 	Params      []IntentParam `yaml:"params,omitempty" json:"params,omitempty"`   // input parameters the intent tool exposes to MCP callers
 	Steps       []IntentStep  `yaml:"steps" json:"steps"`                         // ordered list of endpoint calls; at least one required
 	Returns     string        `yaml:"returns,omitempty" json:"returns,omitempty"` // capture name whose value is returned to the caller; defaults to the last step's capture when blank
@@ -2428,8 +2428,8 @@ type IntentParam struct {
 	Name        string `yaml:"name" json:"name"`
 	Type        string `yaml:"type" json:"type"` // one of: string, integer, boolean
 	Required    bool   `yaml:"required,omitempty" json:"required,omitempty"`
-	Default     string `yaml:"default,omitempty" json:"default,omitempty"`
-	Description string `yaml:"description" json:"description"`
+	Default     string `yaml:"default,omitempty" json:"default,omitempty" pp:"prose"`
+	Description string `yaml:"description" json:"description" pp:"prose"`
 }
 
 // IntentStep declares one endpoint call inside an intent. Endpoint references
@@ -2464,7 +2464,7 @@ func (m MCPConfig) HasTransport(t string) bool {
 }
 
 type Resource struct {
-	Description        string   `yaml:"description" json:"description"`
+	Description        string   `yaml:"description" json:"description" pp:"prose"`
 	DescriptionDerived bool     `yaml:"-" json:"-"`
 	Path               string   `yaml:"path,omitempty" json:"path,omitempty"`             // base path for operations shorthand (e.g., /api/items)
 	Operations         []string `yaml:"operations,omitempty" json:"operations,omitempty"` // shorthand: list, get, create, update, delete, search
@@ -2589,18 +2589,18 @@ type Endpoint struct {
 	// starts billable work, even when it carries a file.
 	ReplaySafe  *bool  `yaml:"replay_safe,omitempty" json:"replay_safe,omitempty"`
 	BaseURL     string `yaml:"base_url,omitempty" json:"base_url,omitempty"`
-	Description string `yaml:"description" json:"description"`
+	Description string `yaml:"description" json:"description" pp:"prose"`
 	// Deprecated is OpenAPI `deprecated: true`. Keep the command visible;
 	// cobra.Command.Deprecated would hide it from help.
 	Deprecated bool `yaml:"deprecated,omitempty" json:"deprecated,omitempty"`
 	// Example is an optional Cobra Example string for this endpoint command.
 	// When empty, the generator synthesizes one from the command path,
 	// parameter examples, or request-body examples.
-	Example string `yaml:"example,omitempty" json:"example,omitempty"`
+	Example string `yaml:"example,omitempty" json:"example,omitempty" pp:"prose"`
 	// RequestBodyExample is the requestBody media-type example, or the first
 	// named examples value. Example synthesis reads it when the operation has
 	// no parameter examples. It is not serialized and does not feed pp:happy-args.
-	RequestBodyExample any `yaml:"-" json:"-"`
+	RequestBodyExample any `yaml:"-" json:"-" pp:"prose"`
 	// DescriptionSynthesized marks descriptions generated by parser fallback
 	// when both summary and description are absent in the source operation.
 	// Internal-only provenance: never serialized.
@@ -2643,11 +2643,11 @@ type Endpoint struct {
 	// probes when generic synthesized args cannot satisfy an endpoint's
 	// conditional input contract. The runtime consumes it from the generated
 	// Cobra annotation `pp:happy-args`.
-	HappyArgs string `yaml:"happy_args,omitempty" json:"happy_args,omitempty"`
+	HappyArgs string `yaml:"happy_args,omitempty" json:"happy_args,omitempty" pp:"prose"`
 	// HappyStdin declares a JSON request-body fixture for live dogfood probes
 	// of commands whose input is read from stdin. The generator emits it as
 	// the `pp:happy-stdin` Cobra annotation.
-	HappyStdin string `yaml:"happy_stdin,omitempty" json:"happy_stdin,omitempty"`
+	HappyStdin string `yaml:"happy_stdin,omitempty" json:"happy_stdin,omitempty" pp:"prose"`
 	// LiveDogfoodRequiresTier declares the runner credential tier required
 	// before live dogfood should probe this endpoint. It is dogfood-only and
 	// does not select an upstream auth route; the runtime consumes it from the
@@ -3004,7 +3004,7 @@ type HTMLExtract struct {
 	// frameworks declare per-site selectors (Nuxt: "script#__NUXT__",
 	// etc.). Selector grammar is the simple "tag" / "tag#id" form
 	// supported by the runtime extractor; expand later if needed.
-	ScriptSelector string `yaml:"script_selector,omitempty" json:"script_selector,omitempty"`
+	ScriptSelector string `yaml:"script_selector,omitempty" json:"script_selector,omitempty" pp:"prose"`
 	// JSONPath is a dot-notation walk into the parsed JSON inside the
 	// matched script tag (mode: embedded-json). For Next.js the typical
 	// value is "props.pageProps.<route-data>"; for Nuxt "data.<route>".
@@ -3042,15 +3042,15 @@ type Param struct {
 	Positional  bool     `yaml:"positional" json:"positional"`
 	PathParam   bool     `yaml:"path_param,omitempty" json:"path_param,omitempty"` // true for path params rendered as flags (e.g., pagination)
 	GlobalScope bool     `yaml:"global_scope,omitempty" json:"global_scope,omitempty"`
-	Default     any      `yaml:"default" json:"default"`
+	Default     any      `yaml:"default" json:"default" pp:"prose"`
 	// ServerDefault marks an OpenAPI schema default on an optional non-path
 	// parameter: the server assumes that value when the parameter is absent.
 	// Help text still shows it. CLI flags and MCP bindings do not send it
 	// unless the caller sets the value. Native spec defaults leave this false
 	// and are still sent.
 	ServerDefault bool     `yaml:"server_default,omitempty" json:"server_default,omitempty"`
-	Example       any      `yaml:"example,omitempty" json:"example,omitempty"`
-	Description   string   `yaml:"description" json:"description"`
+	Example       any      `yaml:"example,omitempty" json:"example,omitempty" pp:"prose"`
+	Description   string   `yaml:"description" json:"description" pp:"prose"`
 	Fields        []Param  `yaml:"fields" json:"fields"`                     // for nested objects
 	Enum          []string `yaml:"enum,omitempty" json:"enum,omitempty"`     // enum constraints for the parameter
 	Format        string   `yaml:"format,omitempty" json:"format,omitempty"` // OpenAPI format hints (date-time, email, uri, etc.)
@@ -3084,8 +3084,8 @@ type Param struct {
 	// generator heuristics distinguish an omitted value from an explicit false.
 	DispatchParamSet bool   `yaml:"-" json:"-"`
 	ItemType         string `yaml:"item_type,omitempty" json:"item_type,omitempty"`
-	ItemTemplate     any    `yaml:"item_template,omitempty" json:"item_template,omitempty"`
-	Purpose          string `yaml:"purpose,omitempty" json:"purpose,omitempty"`
+	ItemTemplate     any    `yaml:"item_template,omitempty" json:"item_template,omitempty" pp:"prose"`
+	Purpose          string `yaml:"purpose,omitempty" json:"purpose,omitempty" pp:"prose"`
 	// FieldSelectorDefault is a sync-time default for field-selector params
 	// such as opt_fields, fields, expand, include, or select. It stays separate
 	// from Default so generated endpoint commands do not silently change their
@@ -3592,7 +3592,7 @@ func (p *Pagination) assignPaginationWire(wire paginationWire) {
 type QuerySyncConfig struct {
 	Path          string `yaml:"path" json:"path"`                                       // shared query endpoint path, e.g. "/query"
 	QueryParam    string `yaml:"query_param,omitempty" json:"query_param,omitempty"`     // query param carrying the SELECT; defaults to "query"
-	QueryTemplate string `yaml:"query_template" json:"query_template"`                   // SELECT + paging clause with {entity}/{start}/{limit} placeholders, e.g. "select * from {entity} startposition {start} maxresults {limit}"
+	QueryTemplate string `yaml:"query_template" json:"query_template" pp:"prose"`        // SELECT + paging clause with {entity}/{start}/{limit} placeholders, e.g. "select * from {entity} startposition {start} maxresults {limit}"
 	VersionParam  string `yaml:"version_param,omitempty" json:"version_param,omitempty"` // optional extra param sent on every query call, e.g. "minorversion"
 	VersionValue  string `yaml:"version_value,omitempty" json:"version_value,omitempty"` // value for VersionParam, e.g. "75"
 	EnvelopeKey   string `yaml:"envelope_key,omitempty" json:"envelope_key,omitempty"`   // result-envelope object key added to the runtime extractor, e.g. "QueryResponse" (unwraps {EnvelopeKey:{<Entity>:[...]}})
@@ -3656,7 +3656,7 @@ type TypeField struct {
 	// is used in a generated GraphQL query. It lets wrapper specs keep the Go
 	// field simple (for example, totalPriceSet as json.RawMessage) while still
 	// issuing valid nested GraphQL selections.
-	Selection string `yaml:"selection,omitempty" json:"selection,omitempty"`
+	Selection string `yaml:"selection,omitempty" json:"selection,omitempty" pp:"rawstring"`
 	// IdentName overrides Name for Go-identifier derivation when two field
 	// names in the same struct sanitize to the same identifier through
 	// camel-casing. Wire-side serialization always reads Name.
@@ -3711,6 +3711,9 @@ func ParseBytes(data []byte) (*APISpec, error) {
 	}
 	if err := s.Validate(); err != nil {
 		return nil, fmt.Errorf("validation: %w", err)
+	}
+	if err := GuardStructuralStrings(&s); err != nil {
+		return nil, err
 	}
 	s.ApplyOmittedConfigDefaults()
 	return &s, nil

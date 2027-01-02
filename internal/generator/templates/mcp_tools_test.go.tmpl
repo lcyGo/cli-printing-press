@@ -98,7 +98,7 @@ func TestMCPPathResolutionMatchesCLIResolverWithPlatformDefaults(t *testing.T) {
 {{- if and .Auth.Type (ne .Auth.Type "none") .Auth.CanonicalEnvVar}}
 func TestMCPDBPathUsesCredentialScopedStore(t *testing.T) {
 	resetMCPPathEnv(t)
-	t.Setenv("{{.Auth.CanonicalEnvVar.Name}}", "scope-secret")
+	t.Setenv({{printf "%q" .Auth.CanonicalEnvVar.Name}}, "scope-secret")
 
 	got, err := mcpDBPath()
 	if err != nil {
@@ -144,7 +144,7 @@ func resetMCPPathEnv(t *testing.T) string {
 }
 
 func TestMCPRegisterToolsPreservesTypedSpecialTools(t *testing.T) {
-	s := server.NewMCPServer("{{.Name}}", "test")
+	s := server.NewMCPServer({{printf "%q" .Name}}, "test")
 	RegisterTools(s)
 
 	tools := s.ListTools()
@@ -179,7 +179,7 @@ func TestMCPRegisterToolsPreservesTypedSpecialTools(t *testing.T) {
 }
 
 func TestMCPContextMatchesRegisteredToolSurface(t *testing.T) {
-	s := server.NewMCPServer("{{.Name}}", "test")
+	s := server.NewMCPServer({{printf "%q" .Name}}, "test")
 	RegisterTools(s)
 
 	result, err := handleContext(s)(context.Background(), mcplib.CallToolRequest{})
@@ -385,7 +385,7 @@ func TestMCPSearchLimitIsCappedAndCancellable(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	s := server.NewMCPServer("{{.Name}}", "test")
+	s := server.NewMCPServer({{printf "%q" .Name}}, "test")
 	RegisterTools(s)
 	searchTool := s.ListTools()["search"]
 	if searchTool == nil {

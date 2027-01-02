@@ -77,7 +77,7 @@ func new{{cmdIdent .FuncPrefix .EndpointName}}Cmd(flags *rootFlags) *cobra.Comma
 	cmd := &cobra.Command{
 		Use:   "{{kebab .EndpointName}}{{positionalArgs .Endpoint}}",
 {{- if .Endpoint.Alias}}
-		Aliases: []string{"{{.Endpoint.Alias}}"},
+		Aliases: []string{ {{printf "%q" .Endpoint.Alias}}},
 {{- end}}
 		Short: "{{oneline .Endpoint.Description}}{{if .Endpoint.Deprecated}} (deprecated){{end}}",
 {{- if .Endpoint.Deprecated}}
@@ -198,17 +198,17 @@ func new{{cmdIdent .FuncPrefix .EndpointName}}Cmd(flags *rootFlags) *cobra.Comma
 				return err
 			}
 {{- end}}
-			path := "{{.EffectivePath}}"
+			path := {{printf "%q" .EffectivePath}}
 {{- range .Endpoint.Params}}
 {{- if .Positional}}
 {{- $pi := positionalIndex $.Endpoint .Name}}
 {{- if or (gt $pi 0) (pathContainsParam $.Endpoint.Path .Name)}}
 			if len(args) < {{add $pi 1}}{{if pathContainsParam $.Endpoint.Path .Name}} || args[{{$pi}}] == ""{{end}} {
-				return usageErr(fmt.Errorf("{{.Name}} is required\nUsage: %s <%s>", cmd.CommandPath(), "{{.Name}}"))
+				return usageErr(fmt.Errorf("{{.Name}} is required\nUsage: %s <%s>", cmd.CommandPath(), {{printf "%q" .Name}}))
 			}
 {{- end}}
 {{- if pathContainsParam $.Endpoint.Path .Name}}
-			path = replacePathParam(path, "{{.Name}}", args[{{$pi}}])
+			path = replacePathParam(path, {{printf "%q" .Name}}, args[{{$pi}}])
 {{- end}}
 {{- end}}
 {{- end}}
@@ -227,20 +227,20 @@ func new{{cmdIdent .FuncPrefix .EndpointName}}Cmd(flags *rootFlags) *cobra.Comma
 {{- end}}
 {{- range .Endpoint.Params}}
 {{- if and .PathParam (not .Positional)}}
-			path = replacePathParam(path, "{{.Name}}", formatCLIParamValue(flag{{camel (paramIdent .)}}))
+			path = replacePathParam(path, {{printf "%q" .Name}}, formatCLIParamValue(flag{{camel (paramIdent .)}}))
 {{- end}}
 {{- end}}
 {{- range .Endpoint.Params}}
 {{- if isDeepObjectQueryParam .}}
 			if flag{{camel (paramIdent .)}} != "" {
-				path, err = appendDeepObjectQueryParam(path, "{{paramWireName .}}", flag{{camel (paramIdent .)}})
+				path, err = appendDeepObjectQueryParam(path, {{printf "%q" (paramWireName .)}}, flag{{camel (paramIdent .)}})
 				if err != nil {
 					return err
 				}
 			}
 {{- else if isArrayQueryParam .}}
 			if flag{{camel (paramIdent .)}} != "" {
-				path = appendArrayQueryParam(path, "{{paramWireName .}}", flag{{camel (paramIdent .)}}, "{{queryParamStyle .}}", {{queryParamExplodes .}})
+				path = appendArrayQueryParam(path, {{printf "%q" (paramWireName .)}}, flag{{camel (paramIdent .)}}, "{{queryParamStyle .}}", {{queryParamExplodes .}})
 			}
 {{- end}}
 {{- end}}
@@ -252,11 +252,11 @@ func new{{cmdIdent .FuncPrefix .EndpointName}}Cmd(flags *rootFlags) *cobra.Comma
 			htmlRequestParams := map[string]string{}
 {{- range .Endpoint.Params}}
 {{- if and .Positional (not (pathContainsParam $.Endpoint.Path .Name))}}
-			htmlRequestParams["{{.Name}}"] = args[{{positionalIndex $.Endpoint .Name}}]
+			htmlRequestParams[{{printf "%q" .Name}}] = args[{{positionalIndex $.Endpoint .Name}}]
 {{- end}}
 {{- if and (not .Positional) (not .PathParam) (not (paramIsHeader .)) (not (isArrayQueryParam .)) (not (isDeepObjectQueryParam .))}}
 			if {{paramPresenceExpr .}} {
-				htmlRequestParams["{{.Name}}"] = formatCLIParamValue(flag{{camel (paramIdent .)}})
+				htmlRequestParams[{{printf "%q" .Name}}] = formatCLIParamValue(flag{{camel (paramIdent .)}})
 			}
 {{- end}}
 {{- end}}
@@ -265,7 +265,7 @@ func new{{cmdIdent .FuncPrefix .EndpointName}}Cmd(flags *rootFlags) *cobra.Comma
 {{- if $hasHeaderOverrides}}
 			headerOverrides := map[string]string{
 {{- range .Endpoint.HeaderOverrides}}
-				"{{.Name}}": "{{.Value}}",
+				{{printf "%q" .Name}}: {{printf "%q" .Value}},
 {{- end}}
 {{- if .Endpoint.UsesBinaryResponse}}
 				"X-Printing-Press-Binary-Response": "true",
@@ -280,7 +280,7 @@ func new{{cmdIdent .FuncPrefix .EndpointName}}Cmd(flags *rootFlags) *cobra.Comma
 				"X-Printing-Press-XML-Response": "true",
 {{- end}}
 {{- if $replaySafe}}
-				"X-Printing-Press-Replay-Safe": "{{$replaySafe}}",
+				"X-Printing-Press-Replay-Safe": {{printf "%q" $replaySafe}},
 {{- end}}
 			}
 			{{ range .Endpoint.Params}}{{if and (paramIsHeader .) (not .Positional)}}
@@ -293,12 +293,12 @@ func new{{cmdIdent .FuncPrefix .EndpointName}}Cmd(flags *rootFlags) *cobra.Comma
 {{- if or (eq .Endpoint.Method "GET") (eq .Endpoint.Method "HEAD")}}
 {{- if and $isGraphQLEndpoint (eq .EndpointName "list") .IsReadOnly}}
 {{- if .HasStore}}
-			if err := validateDataSourceStrategy(flags, "{{$dataSourceStrategy}}"); err != nil {
+			if err := validateDataSourceStrategy(flags, {{printf "%q" $dataSourceStrategy}}); err != nil {
 				return err
 			}
 			var data json.RawMessage
 			var prov DataProvenance
-			if flags.dataSource == "local" || "{{$dataSourceStrategy}}" == "local" {
+			if flags.dataSource == "local" || {{printf "%q" $dataSourceStrategy}} == "local" {
 				data, prov, err = resolveLocal(cmd.Context(), flags, cmd.ErrOrStderr(), {{printf "%q" .ResourceName}}, true, path, nil, "user_requested")
 			} else {
 {{- else}}
@@ -313,10 +313,10 @@ func new{{cmdIdent .FuncPrefix .EndpointName}}Cmd(flags *rootFlags) *cobra.Comma
 			variables := map[string]any{}
 {{- range graphqlListParams .Endpoint}}
 {{- if or .Required .Default (eq .Name "first")}}
-			variables["{{.Name}}"] = flag{{camel (paramIdent .)}}
+			variables[{{printf "%q" .Name}}] = flag{{camel (paramIdent .)}}
 {{- else}}
 			if {{flagChangedExpr .}} {
-				variables["{{.Name}}"] = flag{{camel (paramIdent .)}}
+				variables[{{printf "%q" .Name}}] = flag{{camel (paramIdent .)}}
 			}
 {{- end}}
 {{- end}}
@@ -326,14 +326,14 @@ func new{{cmdIdent .FuncPrefix .EndpointName}}Cmd(flags *rootFlags) *cobra.Comma
 {{- end}}
 			if flagAll && !flags.dryRun {
 				var items []json.RawMessage
-				items, err = c.PaginatedQuery(cmd.Context(), client.{{pascal .ResourceName}}ListQuery, variables, "{{graphqlQueryField .Endpoint.ResponsePath}}", flagFirst)
+				items, err = c.PaginatedQuery(cmd.Context(), client.{{pascal .ResourceName}}ListQuery, variables, {{printf "%q" (graphqlQueryField .Endpoint.ResponsePath)}}, flagFirst)
 				if err == nil {
 					data, err = json.Marshal(items)
 				}
 			} else {
 				data, err = c.Query(cmd.Context(), client.{{pascal .ResourceName}}ListQuery, variables)
 				if err == nil && !flags.dryRun {
-					data, err = extractGraphQLConnection(data, "{{graphqlQueryField .Endpoint.ResponsePath}}")
+					data, err = extractGraphQLConnection(data, {{printf "%q" (graphqlQueryField .Endpoint.ResponsePath)}})
 				}
 			}
 {{- else}}
@@ -343,11 +343,11 @@ func new{{cmdIdent .FuncPrefix .EndpointName}}Cmd(flags *rootFlags) *cobra.Comma
 			data, err := c.Query(cmd.Context(), client.{{pascal .ResourceName}}ListQuery, variables)
 {{- end}}
 			if err == nil && !flags.dryRun {
-				data, err = extractGraphQLConnection(data, "{{graphqlQueryField .Endpoint.ResponsePath}}")
+				data, err = extractGraphQLConnection(data, {{printf "%q" (graphqlQueryField .Endpoint.ResponsePath)}})
 			}
 {{- end}}
 {{- if .HasStore}}
-				if err != nil && flags.dataSource == "auto" && "{{$dataSourceStrategy}}" == "auto" && isNetworkError(err) {
+				if err != nil && flags.dataSource == "auto" && {{printf "%q" $dataSourceStrategy}} == "auto" && isNetworkError(err) {
 					data, prov, err = resolveLocal(cmd.Context(), flags, cmd.ErrOrStderr(), {{printf "%q" .ResourceName}}, true, path, nil, networkFallbackReason)
 				} else if err == nil {
 					prov = attachFreshness(DataProvenance{Source: "live"}, flags)
@@ -356,14 +356,14 @@ func new{{cmdIdent .FuncPrefix .EndpointName}}Cmd(flags *rootFlags) *cobra.Comma
 {{- end}}
 {{- else if and $isGraphQLEndpoint (eq .EndpointName "get") .IsReadOnly}}
 {{- if .HasStore}}
-			if err := validateDataSourceStrategy(flags, "{{$dataSourceStrategy}}"); err != nil {
+			if err := validateDataSourceStrategy(flags, {{printf "%q" $dataSourceStrategy}}); err != nil {
 				return err
 			}
 			var data json.RawMessage
 			var prov DataProvenance
-			if flags.dataSource == "local" || "{{$dataSourceStrategy}}" == "local" {
+			if flags.dataSource == "local" || {{printf "%q" $dataSourceStrategy}} == "local" {
 				localReason := "user_requested"
-				if "{{$dataSourceStrategy}}" == "local" {
+				if {{printf "%q" $dataSourceStrategy}} == "local" {
 					localReason = "strategy_local"
 				}
 				data, prov, err = resolveLocal(cmd.Context(), flags, cmd.ErrOrStderr(), {{printf "%q" .ResourceName}}, false, path+"/"+args[0], nil, localReason)
@@ -382,7 +382,7 @@ func new{{cmdIdent .FuncPrefix .EndpointName}}Cmd(flags *rootFlags) *cobra.Comma
 				"id": args[0],
 			})
 			if err == nil && !flags.dryRun {
-				data, err = extractGraphQLObject(data, "{{graphqlQueryField .Endpoint.ResponsePath}}")
+				data, err = extractGraphQLObject(data, {{printf "%q" (graphqlQueryField .Endpoint.ResponsePath)}})
 			}
 {{- if .HasStore}}
 				if err == nil {
@@ -401,16 +401,16 @@ func new{{cmdIdent .FuncPrefix .EndpointName}}Cmd(flags *rootFlags) *cobra.Comma
 			}
 {{- end}}
 {{- if .HasStore}}
-			{{if $skipLiveJSONGuard}}data, prov, err := resolvePaginatedReadWithStrategyAndJSONGuard{{else}}data, prov, err := resolvePaginatedReadWithStrategy{{end}}(ctx, c, flags, "{{if localReadSupported .Endpoint}}{{$dataSourceStrategy}}{{else}}live{{end}}", {{printf "%q" .ResourceName}}, path, retainCLIQueryParams(cmd, map[string]string{
+			{{if $skipLiveJSONGuard}}data, prov, err := resolvePaginatedReadWithStrategyAndJSONGuard{{else}}data, prov, err := resolvePaginatedReadWithStrategy{{end}}(ctx, c, flags, {{if localReadSupported .Endpoint}}{{printf "%q" $dataSourceStrategy}}{{else}}"live"{{end}}, {{printf "%q" .ResourceName}}, path, retainCLIQueryParams(cmd, map[string]string{
 {{- range .Endpoint.Params}}
 {{- if and .Positional (not (pathContainsParam $.Endpoint.Path .Name))}}
-				"{{paramWireName .}}": args[{{positionalIndex $.Endpoint .Name}}],
+				{{printf "%q" (paramWireName .)}}: args[{{positionalIndex $.Endpoint .Name}}],
 {{- end}}
 {{- if and (not .Positional) (not .PathParam) (not (paramIsHeader .)) (not (isArrayQueryParam .)) (not (isDeepObjectQueryParam .))}}
-				"{{paramWireName .}}": formatCLIParamValue(flag{{camel (paramIdent .)}}),
+				{{printf "%q" (paramWireName .)}}: formatCLIParamValue(flag{{camel (paramIdent .)}}),
 {{- end}}
 {{- end}}
-			}, {{queryParamFlagNamesLiteral .Endpoint}}, "{{.Endpoint.Pagination.CursorParam}}", "{{.Endpoint.Pagination.Type}}"), {{if $hasHeaderOverrides}}headerOverrides{{else}}nil{{end}}, flagAll, "{{.Endpoint.Pagination.CursorParam}}", "{{.Endpoint.Pagination.Type}}", "{{.Endpoint.Pagination.LimitParam}}", {{.PageSize}}, "{{.Endpoint.Pagination.NextCursorPath}}", "{{.Endpoint.Pagination.HasMoreField}}", {{printf "%q" .Endpoint.ResponsePath}}, {{if $skipLiveJSONGuard}}false, {{if .Endpoint.UsesHTMLResponse}}liveAllRejectHTML{{else}}liveAllRejectNonJSON{{end}}, {{end}}cmd.ErrOrStderr())
+			}, {{queryParamFlagNamesLiteral .Endpoint}}, {{printf "%q" .Endpoint.Pagination.CursorParam}}, {{printf "%q" .Endpoint.Pagination.Type}}), {{if $hasHeaderOverrides}}headerOverrides{{else}}nil{{end}}, flagAll, {{printf "%q" .Endpoint.Pagination.CursorParam}}, {{printf "%q" .Endpoint.Pagination.Type}}, {{printf "%q" .Endpoint.Pagination.LimitParam}}, {{.PageSize}}, {{printf "%q" .Endpoint.Pagination.NextCursorPath}}, {{printf "%q" .Endpoint.Pagination.HasMoreField}}, {{printf "%q" .Endpoint.ResponsePath}}, {{if $skipLiveJSONGuard}}false, {{if .Endpoint.UsesHTMLResponse}}liveAllRejectHTML{{else}}liveAllRejectNonJSON{{end}}, {{end}}cmd.ErrOrStderr())
 {{- else}}
 {{- if eq $dataSourceStrategy "local"}}
 			return fmt.Errorf("data_source_strategy local requires the local store data layer")
@@ -422,32 +422,32 @@ func new{{cmdIdent .FuncPrefix .EndpointName}}Cmd(flags *rootFlags) *cobra.Comma
 			data, err := paginatedGetWithResponsePath(ctx, c, path, retainCLIQueryParams(cmd, map[string]string{
 {{- range .Endpoint.Params}}
 {{- if and .Positional (not (pathContainsParam $.Endpoint.Path .Name))}}
-				"{{paramWireName .}}": args[{{positionalIndex $.Endpoint .Name}}],
+				{{printf "%q" (paramWireName .)}}: args[{{positionalIndex $.Endpoint .Name}}],
 {{- end}}
 {{- if and (not .Positional) (not .PathParam) (not (paramIsHeader .)) (not (isArrayQueryParam .)) (not (isDeepObjectQueryParam .))}}
-				"{{paramWireName .}}": formatCLIParamValue(flag{{camel (paramIdent .)}}),
+				{{printf "%q" (paramWireName .)}}: formatCLIParamValue(flag{{camel (paramIdent .)}}),
 {{- end}}
 {{- end}}
-			}, {{queryParamFlagNamesLiteral .Endpoint}}, "{{.Endpoint.Pagination.CursorParam}}", "{{.Endpoint.Pagination.Type}}"), {{if $hasHeaderOverrides}}headerOverrides{{else}}nil{{end}}, flagAll && !flags.dryRun, "{{.Endpoint.Pagination.CursorParam}}", "{{.Endpoint.Pagination.Type}}", "{{.Endpoint.Pagination.LimitParam}}", {{.PageSize}}, "{{.Endpoint.Pagination.NextCursorPath}}", "{{.Endpoint.Pagination.HasMoreField}}", {{printf "%q" .Endpoint.ResponsePath}})
+			}, {{queryParamFlagNamesLiteral .Endpoint}}, {{printf "%q" .Endpoint.Pagination.CursorParam}}, {{printf "%q" .Endpoint.Pagination.Type}}), {{if $hasHeaderOverrides}}headerOverrides{{else}}nil{{end}}, flagAll && !flags.dryRun, {{printf "%q" .Endpoint.Pagination.CursorParam}}, {{printf "%q" .Endpoint.Pagination.Type}}, {{printf "%q" .Endpoint.Pagination.LimitParam}}, {{.PageSize}}, {{printf "%q" .Endpoint.Pagination.NextCursorPath}}, {{printf "%q" .Endpoint.Pagination.HasMoreField}}, {{printf "%q" .Endpoint.ResponsePath}})
 {{- end}}
 {{- else}}
 			params := map[string]string{}
 {{- range .Endpoint.Params}}
 {{- if and .Positional (not (pathContainsParam $.Endpoint.Path .Name))}}
-			params["{{paramWireName .}}"] = args[{{positionalIndex $.Endpoint .Name}}]
+			params[{{printf "%q" (paramWireName .)}}] = args[{{positionalIndex $.Endpoint .Name}}]
 {{- end}}
 {{- if and (not .Positional) (not .PathParam) (not (paramIsHeader .)) (not (isArrayQueryParam .)) (not (isDeepObjectQueryParam .))}}
 				if {{paramPresenceExpr .}} {
-				params["{{paramWireName .}}"] = formatCLIParamValue(flag{{camel (paramIdent .)}})
+				params[{{printf "%q" (paramWireName .)}}] = formatCLIParamValue(flag{{camel (paramIdent .)}})
 			}
 {{- end}}
 {{- end}}
 {{- if .HasStore}}
 {{- if .IsReadOnly}}
 {{- if $skipLiveJSONGuard}}
-			data, prov, err := resolveReadWithStrategyResponsePathAndJSONGuard(cmd.Context(), c, flags, "{{if localReadSupported .Endpoint}}{{$dataSourceStrategy}}{{else}}live{{end}}", {{printf "%q" .ResourceName}}, {{localReadIsList $supportsAllPagination .APISpec .EndpointName .Endpoint}}, path, params, {{if $hasHeaderOverrides}}headerOverrides{{else}}nil{{end}}, {{printf "%q" .Endpoint.ResponsePath}}, false, cmd.ErrOrStderr())
+			data, prov, err := resolveReadWithStrategyResponsePathAndJSONGuard(cmd.Context(), c, flags, {{if localReadSupported .Endpoint}}{{printf "%q" $dataSourceStrategy}}{{else}}"live"{{end}}, {{printf "%q" .ResourceName}}, {{localReadIsList $supportsAllPagination .APISpec .EndpointName .Endpoint}}, path, params, {{if $hasHeaderOverrides}}headerOverrides{{else}}nil{{end}}, {{printf "%q" .Endpoint.ResponsePath}}, false, cmd.ErrOrStderr())
 {{- else}}
-			data, prov, err := resolveReadWithStrategyAndResponsePath(cmd.Context(), c, flags, "{{if localReadSupported .Endpoint}}{{$dataSourceStrategy}}{{else}}live{{end}}", {{printf "%q" .ResourceName}}, {{localReadIsList $supportsAllPagination .APISpec .EndpointName .Endpoint}}, path, params, {{if $hasHeaderOverrides}}headerOverrides{{else}}nil{{end}}, {{printf "%q" .Endpoint.ResponsePath}}, cmd.ErrOrStderr())
+			data, prov, err := resolveReadWithStrategyAndResponsePath(cmd.Context(), c, flags, {{if localReadSupported .Endpoint}}{{printf "%q" $dataSourceStrategy}}{{else}}"live"{{end}}, {{printf "%q" .ResourceName}}, {{localReadIsList $supportsAllPagination .APISpec .EndpointName .Endpoint}}, path, params, {{if $hasHeaderOverrides}}headerOverrides{{else}}nil{{end}}, {{printf "%q" .Endpoint.ResponsePath}}, cmd.ErrOrStderr())
 {{- end}}
 {{- else}}
 {{- if .HasStore}}
@@ -491,11 +491,11 @@ func new{{cmdIdent .FuncPrefix .EndpointName}}Cmd(flags *rootFlags) *cobra.Comma
 			params := map[string]string{}
 {{- range .Endpoint.Params}}
 {{- if and .Positional (not (pathContainsParam $.Endpoint.Path .Name))}}
-			params["{{paramWireName .}}"] = args[{{positionalIndex $.Endpoint .Name}}]
+			params[{{printf "%q" (paramWireName .)}}] = args[{{positionalIndex $.Endpoint .Name}}]
 {{- end}}
 {{- if and (not .Positional) (not .PathParam) (not (paramIsHeader .)) (not (isArrayQueryParam .)) (not (isDeepObjectQueryParam .))}}
 			if {{paramPresenceExpr .}} {
-				params["{{paramWireName .}}"] = formatCLIParamValue(flag{{camel (paramIdent .)}})
+				params[{{printf "%q" (paramWireName .)}}] = formatCLIParamValue(flag{{camel (paramIdent .)}})
 			}
 {{- end}}
 {{- end}}
@@ -577,11 +577,11 @@ func new{{cmdIdent .FuncPrefix .EndpointName}}Cmd(flags *rootFlags) *cobra.Comma
 			params := map[string]string{}
 {{- range .Endpoint.Params}}
 {{- if and .Positional (not (pathContainsParam $.Endpoint.Path .Name))}}
-			params["{{paramWireName .}}"] = args[{{positionalIndex $.Endpoint .Name}}]
+			params[{{printf "%q" (paramWireName .)}}] = args[{{positionalIndex $.Endpoint .Name}}]
 {{- end}}
 {{- if and (not .Positional) (not .PathParam) (not (paramIsHeader .)) (not (isArrayQueryParam .)) (not (isDeepObjectQueryParam .))}}
 			if {{paramPresenceExpr .}} {
-				params["{{paramWireName .}}"] = formatCLIParamValue(flag{{camel (paramIdent .)}})
+				params[{{printf "%q" (paramWireName .)}}] = formatCLIParamValue(flag{{camel (paramIdent .)}})
 			}
 {{- end}}
 {{- end}}
@@ -644,11 +644,11 @@ func new{{cmdIdent .FuncPrefix .EndpointName}}Cmd(flags *rootFlags) *cobra.Comma
 			params := map[string]string{}
 {{- range .Endpoint.Params}}
 {{- if and .Positional (not (pathContainsParam $.Endpoint.Path .Name))}}
-			params["{{paramWireName .}}"] = args[{{positionalIndex $.Endpoint .Name}}]
+			params[{{printf "%q" (paramWireName .)}}] = args[{{positionalIndex $.Endpoint .Name}}]
 {{- end}}
 {{- if and (not .Positional) (not .PathParam) (not (paramIsHeader .)) (not (isArrayQueryParam .)) (not (isDeepObjectQueryParam .))}}
 			if {{paramPresenceExpr .}} {
-				params["{{paramWireName .}}"] = formatCLIParamValue(flag{{camel (paramIdent .)}})
+				params[{{printf "%q" (paramWireName .)}}] = formatCLIParamValue(flag{{camel (paramIdent .)}})
 			}
 {{- end}}
 {{- end}}
@@ -737,11 +737,11 @@ func new{{cmdIdent .FuncPrefix .EndpointName}}Cmd(flags *rootFlags) *cobra.Comma
 			params := map[string]string{}
 {{- range .Endpoint.Params}}
 {{- if and .Positional (not (pathContainsParam $.Endpoint.Path .Name))}}
-			params["{{paramWireName .}}"] = args[{{positionalIndex $.Endpoint .Name}}]
+			params[{{printf "%q" (paramWireName .)}}] = args[{{positionalIndex $.Endpoint .Name}}]
 {{- end}}
 {{- if and (not .Positional) (not .PathParam) (not (paramIsHeader .)) (not (isArrayQueryParam .)) (not (isDeepObjectQueryParam .))}}
 			if {{paramPresenceExpr .}} {
-				params["{{paramWireName .}}"] = formatCLIParamValue(flag{{camel (paramIdent .)}})
+				params[{{printf "%q" (paramWireName .)}}] = formatCLIParamValue(flag{{camel (paramIdent .)}})
 			}
 {{- end}}
 {{- end}}
@@ -940,23 +940,23 @@ func new{{cmdIdent .FuncPrefix .EndpointName}}Cmd(flags *rootFlags) *cobra.Comma
 			data = truncateJSONArray(cmd.Context(), data, flagLimit)
 {{- end}}
 {{- if .IsAsync}}
-			if asyncJobID := ExtractJobID(data, "{{.Async.JobIDField}}"); asyncJobID != "" {
+			if asyncJobID := ExtractJobID(data, {{printf "%q" .Async.JobIDField}}); asyncJobID != "" {
 				asyncSubmittedAt := time.Now().UTC()
 				_ = RecordJob(JobRow{
 					JobID:          asyncJobID,
-					Resource:       "{{.ResourceName}}",
-					Endpoint:       "{{.EndpointName}}",
+					Resource:       {{printf "%q" .ResourceName}},
+					Endpoint:       {{printf "%q" .EndpointName}},
 					Status:         "submitted",
 					SubmittedAt:    asyncSubmittedAt,
-					StatusResource: "{{.Async.StatusResource}}",
-					StatusEndpoint: "{{.Async.StatusEndpoint}}",
+					StatusResource: {{printf "%q" .Async.StatusResource}},
+					StatusEndpoint: {{printf "%q" .Async.StatusEndpoint}},
 				})
 				if flagWait {
 					ctx := cmd.Context()
 					if ctx == nil {
 						ctx = context.Background()
 					}
-					final, werr := WaitForJob(ctx, c, "{{.Async.StatusPath}}", asyncJobID, WaitOptions{
+					final, werr := WaitForJob(ctx, c, {{printf "%q" .Async.StatusPath}}, asyncJobID, WaitOptions{
 						Interval: flagWaitInterval,
 						Timeout:  flagWaitTimeout,
 					})
@@ -967,12 +967,12 @@ func new{{cmdIdent .FuncPrefix .EndpointName}}Cmd(flags *rootFlags) *cobra.Comma
 						// result instead of an error that invites a resubmit.
 						_ = RecordJob(JobRow{
 							JobID:          asyncJobID,
-							Resource:       "{{.ResourceName}}",
-							Endpoint:       "{{.EndpointName}}",
+							Resource:       {{printf "%q" .ResourceName}},
+							Endpoint:       {{printf "%q" .EndpointName}},
 							Status:         "submitted",
 							SubmittedAt:    asyncSubmittedAt,
-							StatusResource: "{{.Async.StatusResource}}",
-							StatusEndpoint: "{{.Async.StatusEndpoint}}",
+							StatusResource: {{printf "%q" .Async.StatusResource}},
+							StatusEndpoint: {{printf "%q" .Async.StatusEndpoint}},
 							Error:          werr.Error(),
 						})
 						return asyncJobPendingErr(cmd, flags, asyncJobID, {{printf "%q" (printf "%s-pp-cli %s" .Name .Async.StatusRecoveryPrefix)}}+asyncJobID, werr)
@@ -983,8 +983,8 @@ func new{{cmdIdent .FuncPrefix .EndpointName}}Cmd(flags *rootFlags) *cobra.Comma
 					if st, _ := final["status"].(string); st != "" {
 						_ = RecordJob(JobRow{
 							JobID:    asyncJobID,
-							Resource: "{{.ResourceName}}",
-							Endpoint: "{{.EndpointName}}",
+							Resource: {{printf "%q" .ResourceName}},
+							Endpoint: {{printf "%q" .EndpointName}},
 							Status:   st,
 						})
 					}
@@ -1005,7 +1005,7 @@ func new{{cmdIdent .FuncPrefix .EndpointName}}Cmd(flags *rootFlags) *cobra.Comma
 			if !flags.dryRun && statusCode >= 200 && statusCode < 300 {
 				partialFailure = detectPartialFailure(data)
 				if partialFailure != nil {
-					fmt.Fprintf(os.Stderr, "warning: partial failure detected in %s response: %s\n", "{{.ResourceName}}", partialFailure.Message)
+					fmt.Fprintf(os.Stderr, "warning: partial failure detected in %s response: %s\n", {{printf "%q" .ResourceName}}, partialFailure.Message)
 					if len(partialFailure.ResourceNames) > 0 {
 						fmt.Fprintf(os.Stderr, "         succeeded: %d operation(s)\n", len(partialFailure.ResourceNames))
 					}
@@ -1024,7 +1024,7 @@ func new{{cmdIdent .FuncPrefix .EndpointName}}Cmd(flags *rootFlags) *cobra.Comma
 						fmt.Fprintf(os.Stderr, "warning: table rendering failed, falling back to JSON: %v\n", err)
 					} else {
 						if partialFailure != nil && !flags.allowPartialFailure {
-							return partialFailureErr(fmt.Errorf("partial failure in %s response: %s", "{{.ResourceName}}", partialFailure.Message))
+							return partialFailureErr(fmt.Errorf("partial failure in %s response: %s", {{printf "%q" .ResourceName}}, partialFailure.Message))
 						}
 						return nil
 					}
@@ -1035,7 +1035,7 @@ func new{{cmdIdent .FuncPrefix .EndpointName}}Cmd(flags *rootFlags) *cobra.Comma
 							fmt.Fprintf(os.Stderr, "warning: table rendering failed, falling back to JSON: %v\n", err)
 						} else {
 							if partialFailure != nil && !flags.allowPartialFailure {
-								return partialFailureErr(fmt.Errorf("partial failure in %s response: %s", "{{.ResourceName}}", partialFailure.Message))
+								return partialFailureErr(fmt.Errorf("partial failure in %s response: %s", {{printf "%q" .ResourceName}}, partialFailure.Message))
 							}
 							return nil
 						}
@@ -1045,13 +1045,13 @@ func new{{cmdIdent .FuncPrefix .EndpointName}}Cmd(flags *rootFlags) *cobra.Comma
 			if flags.asJSON || (!isTerminal(cmd.OutOrStdout()) && !flags.csv && !flags.quiet && !flags.plain) {
 				if flags.quiet {
 					if partialFailure != nil && !flags.allowPartialFailure {
-						return partialFailureErr(fmt.Errorf("partial failure in %s response: %s", "{{.ResourceName}}", partialFailure.Message))
+						return partialFailureErr(fmt.Errorf("partial failure in %s response: %s", {{printf "%q" .ResourceName}}, partialFailure.Message))
 					}
 					return nil
 				}
 				envelope := map[string]any{
-					"action":   "{{lower .Endpoint.Method}}",
-					"resource": "{{.ResourceName}}",
+					"action":   {{printf "%q" (lower .Endpoint.Method)}},
+					"resource": {{printf "%q" .ResourceName}},
 					"path":     path,
 					"status":   statusCode,
 					"success":  statusCode >= 200 && statusCode < 300 && (partialFailure == nil || flags.allowPartialFailure),
@@ -1124,7 +1124,7 @@ func new{{cmdIdent .FuncPrefix .EndpointName}}Cmd(flags *rootFlags) *cobra.Comma
 					return perr
 				}
 				if partialFailure != nil && !flags.allowPartialFailure {
-					return partialFailureErr(fmt.Errorf("partial failure in %s response: %s", "{{.ResourceName}}", partialFailure.Message))
+					return partialFailureErr(fmt.Errorf("partial failure in %s response: %s", {{printf "%q" .ResourceName}}, partialFailure.Message))
 				}
 				return selectErr
 			}
@@ -1202,7 +1202,7 @@ func new{{cmdIdent .FuncPrefix .EndpointName}}Cmd(flags *rootFlags) *cobra.Comma
 			// for asJSON / piped output.
 			printErr := printOutputWithFlagsMeta(cmd.OutOrStdout(), data, flags, map[string]any{"source": "live"}, {{$documentedFields}})
 			if partialFailure != nil && !flags.allowPartialFailure {
-				return partialFailureErr(fmt.Errorf("partial failure in %s response: %s", "{{.ResourceName}}", partialFailure.Message))
+				return partialFailureErr(fmt.Errorf("partial failure in %s response: %s", {{printf "%q" .ResourceName}}, partialFailure.Message))
 			}
 			return printErr
 {{- else}}
@@ -1235,11 +1235,11 @@ func new{{cmdIdent .FuncPrefix .EndpointName}}Cmd(flags *rootFlags) *cobra.Comma
 {{- end}}
 {{- range publicFlagAliases $param}}
 {{- if paramHasEnvDefault $param}}
-	cmd.Flags().StringVar(&flag{{camel (paramIdent $param)}}, "{{.}}", globalScopeParamDefault("{{globalScopeEnvName $param}}", {{printf "%q" (globalScopeFallbackValue $param)}}), "{{oneline $param.Description}}{{enumDescriptionHint $param.Enum}} (env: {{globalScopeEnvName $param}})")
+	cmd.Flags().StringVar(&flag{{camel (paramIdent $param)}}, {{printf "%q" .}}, globalScopeParamDefault("{{globalScopeEnvName $param}}", {{printf "%q" (globalScopeFallbackValue $param)}}), "{{oneline $param.Description}}{{enumDescriptionHint $param.Enum}} (env: {{globalScopeEnvName $param}})")
 {{- else}}
-	cmd.Flags().{{cobraFlagFuncForParamRequired $param.Name $param.Type $param.Required (hasDefault $param)}}(&flag{{camel (paramIdent $param)}}, "{{.}}", {{defaultValForParamRequired $param $param.Required (hasDefault $param)}}, {{quotedFlagDescription (oneline $param.Description) (enumDescriptionHint $param.Enum) (serverDefaultHint $param)}})
+	cmd.Flags().{{cobraFlagFuncForParamRequired $param.Name $param.Type $param.Required (hasDefault $param)}}(&flag{{camel (paramIdent $param)}}, {{printf "%q" .}}, {{defaultValForParamRequired $param $param.Required (hasDefault $param)}}, {{quotedFlagDescription (oneline $param.Description) (enumDescriptionHint $param.Enum) (serverDefaultHint $param)}})
 {{- end}}
-	_ = cmd.Flags().MarkHidden("{{.}}")
+	_ = cmd.Flags().MarkHidden({{printf "%q" .}})
 {{- end}}
 {{- end}}
 {{- end}}
@@ -1267,14 +1267,14 @@ func new{{cmdIdent .FuncPrefix .EndpointName}}Cmd(flags *rootFlags) *cobra.Comma
 {{- end}}
 {{- range .RenamedPathAliases}}
 	cmd.AddCommand(&cobra.Command{
-		Use:    "{{.Use}}",
+		Use:    {{printf "%q" .Use}},
 		Hidden: true,
 		Short:  "Refused alias for a renamed command path",
 		Annotations: map[string]string{
 			"mcp:hidden": "true",
 		},
 		RunE: func(cmd *cobra.Command, _ []string) error {
-			return usageErr(fmt.Errorf("%q was renamed to %q; refusing the old path so it cannot call a different endpoint", cmd.CommandPath(), "{{.NewPath}}"))
+			return usageErr(fmt.Errorf("%q was renamed to %q; refusing the old path so it cannot call a different endpoint", cmd.CommandPath(), {{printf "%q" .NewPath}}))
 		},
 	})
 {{- end}}
@@ -1289,7 +1289,7 @@ func new{{cmdIdent .FuncPrefix .EndpointName}}Cmd(flags *rootFlags) *cobra.Comma
 {{- $propCamel := camel .Property}}
 
 // fetchFull{{$funcPrefix}}{{$endpointCamel}}{{$propCamel}} returns every item
-// in the "{{.Property}}" sub-resource of GET {{$parentPath}}. The parent
+// in the "{{commentLine .Property}}" sub-resource of GET {{commentLine $parentPath}}. The parent
 // response embeds at most the first page of this sub-resource, so any
 // caller that treats the embed as complete silently truncates; this
 // companion calls the dedicated child endpoint and paginates until
@@ -1298,11 +1298,11 @@ func new{{cmdIdent .FuncPrefix .EndpointName}}Cmd(flags *rootFlags) *cobra.Comma
 func fetchFull{{$funcPrefix}}{{$endpointCamel}}{{$propCamel}}(ctx context.Context, c interface {
 	GetWithHeadersValues(ctx context.Context, path string, params url.Values, headers map[string]string) (json.RawMessage, error)
 }, pathParams map[string]string) ([]json.RawMessage, error) {
-	childPath := "{{.ChildPath}}"
+	childPath := {{printf "%q" .ChildPath}}
 	for name, val := range pathParams {
 		childPath = replacePathParam(childPath, name, val)
 	}
-	return fetchEmbeddedPagedSubresource(ctx, c, childPath, "{{.NextField}}", {{if .NextIsURL}}true{{else}}false{{end}}, {{if .NextIsBoolean}}true{{else}}false{{end}})
+	return fetchEmbeddedPagedSubresource(ctx, c, childPath, {{printf "%q" .NextField}}, {{if .NextIsURL}}true{{else}}false{{end}}, {{if .NextIsBoolean}}true{{else}}false{{end}})
 }
 {{- end}}
 {{- end}}

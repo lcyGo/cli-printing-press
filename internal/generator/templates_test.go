@@ -89,8 +89,211 @@ func TestGoTemplatesEscapeSpecTextInStringLiterals(t *testing.T) {
 	require.Empty(t, violations, "spec-controlled prose inside Go string literals must use oneline/printf %%q; unsafe template sites:\n%s", strings.Join(violations, "\n"))
 }
 
+// dangerousSpecValueLeaf names spec-derived field families that, when emitted
+// as a bare reference inside a Go double-quoted string literal, are a code
+// injection vector: text/template does not escape, so a quote can break out of
+// the literal and compile to live Go.
+var dangerousSpecValueLeaf = regexp.MustCompile(`(?:URL|Path|Method|Framing|Param|Field|Format|Prefix|Branch|Addr|Domain|Endpoint|Resource|Scheme|Host|Query)$`)
+
+func isDangerousSpecValueLeaf(leaf string) bool {
+	switch leaf {
+	case "TokenParamName", "Header", "Value", "DefaultRepo", "Type":
+		return true
+	}
+	return dangerousSpecValueLeaf.MatchString(leaf)
+}
+
+func rawSpecFieldLeaf(action string) (string, bool) {
+	inner := strings.TrimSpace(action)
+	inner = strings.TrimPrefix(inner, "{{")
+	inner = strings.TrimSuffix(inner, "}}")
+	inner = strings.TrimSpace(inner)
+	inner = strings.TrimPrefix(inner, "-")
+	inner = strings.TrimSuffix(inner, "-")
+	inner = strings.TrimSpace(inner)
+	if strings.ContainsRune(inner, '|') || !strings.HasPrefix(inner, ".") || strings.ContainsAny(inner, " \t") {
+		return "", false
+	}
+	leaf := inner[strings.LastIndex(inner, ".")+1:]
+	if leaf == "" {
+		return "", false
+	}
+	return leaf, true
+}
+
+var nonSanitizingHelpers = map[string]bool{
+	"upper": true, "lower": true, "title": true,
+	"join": true, "index": true, "paramWireName": true,
+	"authParameterName": true, "graphqlQueryField": true,
+	"endpointTemplateEnvName": true,
+}
+
+func outerTemplateCommand(action string) string {
+	inner := strings.TrimSpace(action)
+	inner = strings.TrimPrefix(inner, "{{")
+	inner = strings.TrimSuffix(inner, "}}")
+	inner = strings.TrimSpace(inner)
+	inner = strings.TrimSpace(strings.TrimPrefix(inner, "-"))
+	inner = strings.TrimSpace(strings.TrimSuffix(inner, "-"))
+	if i := strings.LastIndex(inner, "|"); i >= 0 {
+		inner = strings.TrimSpace(inner[i+1:])
+	}
+	if inner == "" || strings.HasPrefix(inner, ".") || strings.HasPrefix(inner, "$") {
+		return ""
+	}
+	for j, r := range inner {
+		if r == ' ' || r == '\t' || r == '(' {
+			return inner[:j]
+		}
+	}
+	return inner
+}
+
+func actionEscapesValue(action string) bool {
+	return strings.Contains(action, `printf "%q"`) ||
+		strings.Contains(action, "oneline ") ||
+		strings.Contains(action, "goLiteral ") ||
+		strings.Contains(action, "commentLine ")
+}
+
+func TestGoTemplatesEscapeSpecValuesInStringLiterals(t *testing.T) {
+	t.Parallel()
+
+	var violations []string
+	err := fs.WalkDir(templateFS, "templates", func(path string, d fs.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		if d.IsDir() || !strings.HasSuffix(path, ".go.tmpl") {
+			return nil
+		}
+		data, err := templateFS.ReadFile(path)
+		if err != nil {
+			return err
+		}
+		for lineNo, line := range strings.Split(string(data), "\n") {
+			for start := strings.Index(line, "{{"); start >= 0; {
+				end := strings.Index(line[start+2:], "}}")
+				if end < 0 {
+					break
+				}
+				end += start + 2
+				action := line[start : end+2]
+				if isInsideGoDoubleQuotedString(line[:start]) {
+					prev := byte(0)
+					if start > 0 {
+						prev = line[start-1]
+					}
+					next := byte(0)
+					if end+2 < len(line) {
+						next = line[end+2]
+					}
+					wholeLiteral := prev == '"' && next == '"'
+
+					unsafe := false
+					if leaf, ok := rawSpecFieldLeaf(action); ok {
+						unsafe = wholeLiteral || isDangerousSpecValueLeaf(leaf)
+					} else if cmd := outerTemplateCommand(action); cmd == "" {
+						unsafe = wholeLiteral && !actionEscapesValue(action)
+					} else if nonSanitizingHelpers[cmd] && !actionEscapesValue(action) {
+						unsafe = true
+					}
+					if unsafe {
+						violations = append(violations, path+":"+strconv.Itoa(lineNo+1)+": "+strings.TrimSpace(line))
+					}
+				}
+				next := end + 2
+				if next >= len(line) {
+					break
+				}
+				if rel := strings.Index(line[next:], "{{"); rel >= 0 {
+					start = next + rel
+				} else {
+					break
+				}
+			}
+		}
+		return nil
+	})
+	require.NoError(t, err)
+	require.Empty(t, violations, "spec-derived values inside Go string literals must use printf %%q / oneline / goLiteral; unsafe template sites:\n%s", strings.Join(violations, "\n"))
+}
+
+// TestGoTemplatesEscapeSpecValuesInComments ensures Go line comments (`// ...`)
+// cannot be broken out of by a newline in a spec-derived string (e.g. a
+// multi-line endpoint or intent description).
+func TestGoTemplatesEscapeSpecValuesInComments(t *testing.T) {
+	t.Parallel()
+
+	safeCommentCommands := map[string]bool{
+		"if": true, "else": true, "end": true, "range": true, "with": true,
+		"define": true, "template": true, "block": true,
+		"currentYear": true, "copyrightHolder": true, "backtick": true,
+		"envName": true, "envPrefix": true, "kebab": true, "snake": true,
+		"pascal": true, "camel": true, "goIdent": true, "goField": true,
+		"add": true, "sub": true, "len": true,
+		"oneline": true, "commentLine": true, "printf": true,
+	}
+	safeCommentExprs := map[string]bool{
+		".Auth.SessionTTLHours": true,
+		"$funcPrefix":           true,
+		"$endpointCamel":        true,
+		"$propCamel":            true,
+		".Ident":                true,
+	}
+
+	var violations []string
+	err := fs.WalkDir(templateFS, "templates", func(path string, d fs.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		if d.IsDir() || !strings.HasSuffix(path, ".go.tmpl") {
+			return nil
+		}
+		data, err := templateFS.ReadFile(path)
+		if err != nil {
+			return err
+		}
+		for lineNo, line := range strings.Split(string(data), "\n") {
+			for start := strings.Index(line, "{{"); start >= 0; {
+				end := strings.Index(line[start+2:], "}}")
+				if end < 0 {
+					break
+				}
+				end += start + 2
+				action := line[start : end+2]
+				if isInsideGoLineComment(line[:start]) {
+					inner := strings.TrimSpace(strings.TrimSuffix(strings.TrimPrefix(action, "{{"), "}}"))
+					inner = strings.TrimSpace(strings.TrimSuffix(strings.TrimPrefix(inner, "-"), "-"))
+					if inner != "" && !strings.HasPrefix(inner, "/*") {
+						cmd := outerTemplateCommand(action)
+						if !safeCommentCommands[cmd] && !safeCommentExprs[inner] && !actionEscapesValue(action) {
+							if !(strings.Contains(line, "InvalidateOnStatus") && inner == ".") {
+								violations = append(violations, path+":"+strconv.Itoa(lineNo+1)+": "+strings.TrimSpace(line))
+							}
+						}
+					}
+				}
+				next := end + 2
+				if next >= len(line) {
+					break
+				}
+				if rel := strings.Index(line[next:], "{{"); rel >= 0 {
+					start = next + rel
+				} else {
+					break
+				}
+			}
+		}
+		return nil
+	})
+	require.NoError(t, err)
+	require.Empty(t, violations, "spec-derived values inside Go // comments must use commentLine/oneline so newlines cannot break out of the comment; unsafe template sites:\n%s", strings.Join(violations, "\n"))
+}
+
 func isInsideGoDoubleQuotedString(prefix string) bool {
 	inString := false
+	inRaw := false
 	escaped := false
 	for i := 0; i < len(prefix); {
 		if strings.HasPrefix(prefix[i:], "{{") {
@@ -101,22 +304,69 @@ func isInsideGoDoubleQuotedString(prefix string) bool {
 			i += 2 + end + 2
 			continue
 		}
+		if !inString && !inRaw && strings.HasPrefix(prefix[i:], "//") {
+			return false
+		}
 		r := prefix[i]
 		i++
 		if escaped {
 			escaped = false
 			continue
 		}
-		switch r {
-		case '\\':
+		switch {
+		case r == '`':
+			if !inString {
+				inRaw = !inRaw
+			}
+		case inRaw:
+		case r == '\\':
 			if inString {
 				escaped = true
 			}
-		case '"':
+		case r == '"':
 			inString = !inString
 		}
 	}
 	return inString
+}
+
+func isInsideGoLineComment(prefix string) bool {
+	inString := false
+	inRaw := false
+	escaped := false
+	for i := 0; i < len(prefix); {
+		if strings.HasPrefix(prefix[i:], "{{") {
+			end := strings.Index(prefix[i+2:], "}}")
+			if end < 0 {
+				break
+			}
+			i += 2 + end + 2
+			continue
+		}
+		if !inString && !inRaw && strings.HasPrefix(prefix[i:], "//") {
+			return true
+		}
+		r := prefix[i]
+		i++
+		if escaped {
+			escaped = false
+			continue
+		}
+		switch {
+		case r == '`':
+			if !inString {
+				inRaw = !inRaw
+			}
+		case inRaw:
+		case r == '\\':
+			if inString {
+				escaped = true
+			}
+		case r == '"':
+			inString = !inString
+		}
+	}
+	return false
 }
 
 func TestIsInsideGoDoubleQuotedStringSkipsTemplateActionSyntax(t *testing.T) {

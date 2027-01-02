@@ -106,7 +106,7 @@ for CLIs and agents: no localhost callback server and no client secret.
 			clientIDFromFlag := clientID != ""
 			if clientID == "" {
 {{- if $deviceEnvVars}}
-				clientID = os.Getenv("{{(index $deviceEnvVars 0).Name}}")
+				clientID = os.Getenv({{printf "%q" ((index $deviceEnvVars 0).Name)}})
 {{- end}}
 			}
 			if clientID == "" {
@@ -114,7 +114,7 @@ for CLIs and agents: no localhost callback server and no client secret.
 			}
 {{- if .Auth.DefaultClientID}}
 			if clientID == "" {
-				clientID = "{{.Auth.DefaultClientID}}"
+				clientID = {{printf "%q" .Auth.DefaultClientID}}
 			}
 {{- end}}
 			if clientID == "" {
@@ -138,7 +138,7 @@ for CLIs and agents: no localhost callback server and no client secret.
 {{- end}}
 			deviceAuthorizationURL := cfg.DeviceAuthorizationURL
 			if deviceAuthorizationURL == "" {
-				deviceAuthorizationURL = "{{.Auth.DeviceAuthorizationURL}}"
+				deviceAuthorizationURL = {{printf "%q" .Auth.DeviceAuthorizationURL}}
 			}
 {{- if authURLNeedsTemplateSubstitution .Auth.DeviceAuthorizationURL}}
 			resolvedDeviceURL, deviceResolveErr := client.ResolveTemplateURL(deviceAuthorizationURL, cfg.TemplateVars)
@@ -147,7 +147,7 @@ for CLIs and agents: no localhost callback server and no client secret.
 			}
 			deviceAuthorizationURL = resolvedDeviceURL
 {{- end}}
-			scopes := []string{ {{- range .Auth.Scopes}}"{{.}}", {{end}} }
+			scopes := []string{ {{- range .Auth.Scopes}}{{printf "%q" .}}, {{end}} }
 			if len(scopeOverride) > 0 {
 				scopes = scopeOverride
 			} else if scope := cliutil.EnvOverride("{{envName .Name}}_OAUTH_SCOPE"); scope != "" {

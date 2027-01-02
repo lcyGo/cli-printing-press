@@ -53,7 +53,7 @@ import (
 // check stays on.
 
 const (
-	defaultHTTPAddr = "{{if .MCP.Addr}}{{.MCP.Addr}}{{else}}127.0.0.1:7777{{end}}"
+	defaultHTTPAddr = {{if .MCP.Addr}}{{printf "%q" .MCP.Addr}}{{else}}"127.0.0.1:7777"{{end}}
 	httpTokenEnvVar = "{{envPrefix .Name}}_MCP_HTTP_TOKEN"
 
 	mcpHTTPTokenMinLength   = 32
@@ -79,7 +79,7 @@ func main() {
 		os.Exit(1)
 	}
 	s := server.NewMCPServer(
-		"{{.EffectiveDisplayName}}",
+		{{printf "%q" .EffectiveDisplayName}},
 		version,
 		server.WithToolCapabilities(false),
 	)
@@ -628,7 +628,7 @@ func main() {
 		os.Exit(1)
 	}
 	s := server.NewMCPServer(
-		"{{.EffectiveDisplayName}}",
+		{{printf "%q" .EffectiveDisplayName}},
 		version,
 		server.WithToolCapabilities(false),
 	)

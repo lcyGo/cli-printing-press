@@ -219,6 +219,10 @@ func parseSDLContent(source, raw string) (*spec.APISpec, error) {
 		return nil, fmt.Errorf("validating parsed SDL: %w", err)
 	}
 
+	if err := spec.GuardStructuralStrings(apiSpec); err != nil {
+		return nil, err
+	}
+
 	return apiSpec, nil
 }
 

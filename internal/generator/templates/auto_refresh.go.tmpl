@@ -35,7 +35,7 @@ var readCommandResources = map[string][]string{
 {{- range .Cache.Commands}}
 	"{{$.Name}}-pp-cli {{.Name}}": {
 {{- range .Resources}}
-		"{{.}}",
+		{{printf "%q" .}},
 {{- end}}
 	},
 {{- end}}
@@ -48,12 +48,12 @@ func cachePolicy() cliutil.Policy {
 	staleAfter := {{staleAfterExpr .Cache.StaleAfter}}
 	perResource := map[string]time.Duration{}
 {{- range $resource, $dur := .Cache.Resources}}
-	if d, err := time.ParseDuration("{{$dur}}"); err == nil {
-		perResource["{{$resource}}"] = d
+	if d, err := time.ParseDuration({{printf "%q" $dur}}); err == nil {
+		perResource[{{printf "%q" $resource}}] = d
 	}
 {{- end}}
 {{- if .Cache.EnvOptOut}}
-	envOptOut := "{{.Cache.EnvOptOut}}"
+	envOptOut := {{printf "%q" .Cache.EnvOptOut}}
 {{- else}}
 	// Default env opt-out name is the CLI name normalized with the same
 	// ASCII-safe convention used in generated docs and config env vars.
@@ -72,7 +72,7 @@ func cachePolicy() cliutil.Policy {
 // instead of blocking the agent or user indefinitely.
 func refreshTimeout() time.Duration {
 {{- if .Cache.RefreshTimeout}}
-	if d, err := time.ParseDuration("{{.Cache.RefreshTimeout}}"); err == nil {
+	if d, err := time.ParseDuration({{printf "%q" .Cache.RefreshTimeout}}); err == nil {
 		return d
 	}
 {{- end}}

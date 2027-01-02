@@ -169,6 +169,10 @@ func convert(source string, doc *discDoc) (*spec.APISpec, error) {
 		}
 	}
 
+	if err := spec.GuardStructuralStrings(apiSpec); err != nil {
+		return nil, err
+	}
+
 	return apiSpec, nil
 }
 
