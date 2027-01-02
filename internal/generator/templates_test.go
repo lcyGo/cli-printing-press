@@ -268,7 +268,7 @@ func TestGoTemplatesEscapeSpecValuesInComments(t *testing.T) {
 					if inner != "" && !strings.HasPrefix(inner, "/*") {
 						cmd := outerTemplateCommand(action)
 						if !safeCommentCommands[cmd] && !safeCommentExprs[inner] && !actionEscapesValue(action) {
-							if !(strings.Contains(line, "InvalidateOnStatus") && inner == ".") {
+							if !strings.Contains(line, "InvalidateOnStatus") || inner != "." {
 								violations = append(violations, path+":"+strconv.Itoa(lineNo+1)+": "+strings.TrimSpace(line))
 							}
 						}
