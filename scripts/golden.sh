@@ -52,7 +52,8 @@ normalize_text() {
     -e "s|$actual_abs_pattern|<ARTIFACT_DIR>|g" \
     -e "s|$actual_root_pattern|<ARTIFACT_DIR>|g" \
     -e "s|$repo_root_pattern|<REPO>|g" \
-    -e "s|$home_pattern|<HOME>|g" |
+    -e "s|$home_pattern|<HOME>|g" \
+    -e "s|Copyright [0-9][0-9][0-9][0-9]|Copyright <COPYRIGHT_YEAR>|g" |
     "$PYTHON" "$repo_root/scripts/golden_normalize_windows.py" \
       "$actual_abs" "$actual_root" "$repo_root" "$HOME"
 }
